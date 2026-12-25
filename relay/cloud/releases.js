@@ -1,0 +1,12 @@
+// SHA-256 of every jar handed out. A friend with an older release stays connected. Add one line per release.
+export const RELEASES = [
+	'17b817f5e6ff971352a3f2dbbb11cab0df3dc90bfac672166c8d5e693153688d', // 0.1.0
+	'0dd95fe0a8ca843f3ae181c8364f63411336ba30d67d82ffef42e26e60bee6a5', // 0.1.1
+	'bb91f7f7d645f42fae63ed4ee30b2e994ecaf3f701ddc2c96aca12412a6b3d05', // 0.1.2
+	'8e66f2c23d700c24b82ccc3d63eba0793b4d14034ed0d56bea89f8410fccb864', // 0.1.3
+	'70e882014cefafe43fc77baa67c3fcccb9a388fe1a904792c9993984c5035d7e', // 0.1.4
+	'08581405361887ca0b82ae6bba768395452fdbfdeeba0a105d40ae6129d27098', // 0.1.5
+	'289d0101b109228706a4470c1777dbed3bb9cf6029ad229abc1b93487b4fb080', // 0.1.6
+	'579580f3c5ef3de13c8afd344498bf283e6f603e3b36a0e92e052514bd9fdabb', // 0.1.7
+	'606850389fcb627fbad421f46d2b0483066ffe58c167dde6a1d191dffa556902', // 0.1.8
+];

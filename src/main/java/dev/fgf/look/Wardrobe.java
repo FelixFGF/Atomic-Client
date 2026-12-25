@@ -1,0 +1,73 @@
+package dev.fgf.look;
+
+import dev.fgf.core.T;
+import dev.fgf.menu.Figure;
+import dev.fgf.ui.FgfScreen;
+import dev.fgf.ui.Page;
+import dev.fgf.ui.SdfFont;
+import dev.fgf.ui.Theme;
+import dev.fgf.ui.Ui;
+
+/** Everything to wear next to a live figure. Pointing at something tries it on, a click equips it. There is nothing to buy. */
+public final class Wardrobe implements Page {
+	private static final String[] TABS = {"Hats", "Wings", "Capes", "Back", "Pets"};
+	private final Figure figure = new Figure();
+	private int tab, shown = -1;
+	private float lastX;
+	private final StringBuilder find = new StringBuilder();
+
+	@Override
+	public String title() {
+		return "Wardrobe";
+	}
+
+	@Override
+	public String words() {
+		return "wings horns cape pet hat flügel hörner umhang haustier";
+	}
+
+	@Override
+	public void draw(Ui u, float x, float y, float w, float h) {
+		float tw = (w - 224) / TABS.length;
+		for (int i = 0; i < TABS.length; i++) if (u.button("wardrobe-tab" + i, T.t(TABS[i]), x + i * tw, y - 2, tw - 5, 22, tab == i)) tab = i;
+		Wear.Part part = new Wear.Part[]{Wear.hat, Wear.wings, Wear.cape, Wear.back, Wear.pet}[tab];
+		String[] all = new String[][]{Wear.HATS, Wear.WINGS, Wear.CAPES, Wear.BACKS, Wear.PETS}[tab];
+		int[] mine = java.util.stream.IntStream.range(0, all.length).filter(i -> Wear.allowed(all[i]) && dev.fgf.core.Find.has(all[i] + " " + T.t(all[i]), find)).toArray(); // things of a rank only for people who have it
+		float fw = 210, lw = w - fw - 14, cw = (lw - 8) / 2, top = y + 56, area = h - 56;
+		u.line(Ui.id("wardrobe-find", 0), find, T.t("Search") + ": " + T.t(TABS[tab]), x, y + 27, lw, 21);
+		if (mine.length == 0) u.text(SdfFont.TEXT, T.t("Nothing found"), x, top + 6, 10, Theme.MUTED);
+		int now = part.worn(), show = now;
+		float off = u.scroll(Ui.id("wardrobe", tab), x, top, lw, area, (mine.length + 1) / 2 * 42);
+		u.scissor(x - 2, top - 2, lw + 4, area + 2);
+		for (int k = 0; k < mine.length; k++) {
+			int i = mine[k];
+			float cx = x + k % 2 * (cw + 8), cy = top + k / 2 * 42 - off;
+			if (u.over(cx, cy, cw, 36)) show = i;
+			if (u.button("wear-" + tab + "-" + i, T.t(all[i]), cx, cy, cw, 36, i == now)) {
+				part.setEnabled(i > 0);
+				if (i > 0) part.kind.v = i - 1;
+			}
+		}
+		u.endScissor();
+		float fx = x + w - fw;
+		u.rect(fx, y, fw - 4, h, Theme.R, Theme.wash(0x0E));
+		if (part.size != null && now > 0) {
+			u.text(SdfFont.TEXT, T.t("Size"), fx + 12, y + h - 21, 9, Theme.MUTED);
+			u.slider(Ui.id("wardrobe-size", tab), part.size, fx + 60, y + h - 17, fw - 80);
+		}
+		if (u.down && u.over(fx, y, fw, h - 30)) figure.turn += (u.mx - lastX) * 0.9f;
+		lastX = u.mx;
+		if (tab != shown) figure.turn = tab >= 1 && tab <= 3 ? 150 : 0; // show the back for things on the back
+		shown = tab;
+		Outfit o = figure.wear = Outfit.decode(Wear.own.encode(), figure.wear);
+		switch (tab) {
+			case 0 -> o.hat = show;
+			case 1 -> o.wings = show;
+			case 2 -> o.cape = show;
+			case 3 -> o.back = show;
+			default -> o.pet = show;
+		}
+		o.emote = "";
+		figure.draw(u.g, fx, y + 10, fw - 4, h - 45, FgfScreen.unit, u.mx, u.my, u.dt);
+	}
+}

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "atomic-client",
+  "version": "${version}",
+  "name": "Atomic Client",
+  "description": "Client-side Fabric mod: performance, skies, lyrics, HUD, menu and cosmetics.",
+  "authors": ["FelixFGF"],
+  "contact": { "homepage": "https://modrinth.com/project/atomic-client", "issues": "https://dsc.gg/atomic-client" },
+  "license": "LicenseRef-All-Rights-Reserved",
+  "icon": "assets/atomic-client/icon.png",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.fgf.FgfClient"] },
+  "mixins": ["atomic-client.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

@@ -1,0 +1,86 @@
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'java'
+}
+
+base { archivesName = 'atomic-client' }
+
+sourceSets { gametest }
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	gametestImplementation project(':relay')
+	testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test { useJUnitPlatform() }
+
+processResources {
+	inputs.property "version", project.version
+	exclude "**/finale/voice_deep*", "**/finale/voice_soft*", "**/finale/voice_george*", "**/finale/mouth.txt" // earlier takes, not used
+	filesMatching("fabric.mod.json") { expand "version": project.version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 21
+	options.encoding = 'UTF-8'
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+sourceSets {
+	named("gametest") {
+		compileClasspath += main.compileClasspath + main.output
+		runtimeClasspath += main.runtimeClasspath + main.output
+	}
+}
+
+def parts = (findProperty('parts') ?: 'menu,overlay').toString()
+loom {
+	mods {
+		'atomic-client' { sourceSet sourceSets.main }
+		'fgftest' { sourceSet sourceSets.gametest }
+	}
+	runs {
+		// ./gradlew runGametest -Pparts=menu,overlay  (screenshots in build/run/<parts>/screenshots)
+		gametest {
+			client()
+			source sourceSets.gametest
+			vmArgs "-Dmixin.debug.countInjections=true", "-Dfabric.client.gametest", "-Dfabric.noGui=true", "-Dfabric.client.gametest.disableNetworkSynchronizer=true",
+					"-Dfgftest.parts=${parts}", "-Dfgftest.wide=${System.getenv('GT_WIDE') ?: 960}", "-Dfgf.missing=true", "-Xmx3G"
+			if (parts.startsWith('film_')) vmArgs '-Dfgf.clip.rate=45M', '-Dfgf.player=powershell'
+			if (System.getenv('FGF_PLAYER_PID')) vmArgs "-Dfgf.player.pid=${System.getenv('FGF_PLAYER_PID')}"
+			runDir "build/run/${parts.replace(',', '-')}"
+			programArgs '--username', parts.startsWith('guest') ? 'Anna' : 'FelixFGF', '--width', '1600', '--height', '900'
+		}
+	}
+}
+tasks.matching { it.name == 'runGametest' }.configureEach {
+	def dir = file("build/run/${parts.replace(',', '-')}")
+	timeout = java.time.Duration.ofMinutes(6)
+	doFirst {
+		dir.mkdirs()
+		new File(dir, 'options.txt').text = "soundCategory_master:0.0\npauseOnLostFocus:false\ntutorialStep:none\nonboardAccessibility:false\nguiScale:2\n" +
+				(project.findProperty('lang') ? "lang:${project.findProperty('lang')}\n" : '')
+	}
+}
+
+// by hand: gradlew liveAudio -Ppid=.. -Pbpm=.. -Papp=..
+tasks.register('liveAudio', JavaExec) {
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'dev.fgf.audio.LiveCheck'
+	args project.findProperty('pid') ?: '0', project.findProperty('bpm') ?: '0', project.findProperty('app') ?: 'powershell'
+}
+
+// by hand: speech recognition against a spoken file, without microphone
+tasks.register('liveSpeech', JavaExec) {
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'dev.fgf.audio.SpeechCheck'
+}

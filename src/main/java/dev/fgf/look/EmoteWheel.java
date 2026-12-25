@@ -1,0 +1,123 @@
+package dev.fgf.look;
+
+import dev.fgf.audio.Beat;
+import dev.fgf.core.T;
+import dev.fgf.ui.Anim;
+import dev.fgf.ui.FgfScreen;
+import dev.fgf.ui.Icons;
+import dev.fgf.ui.SdfFont;
+import dev.fgf.ui.Theme;
+import dev.fgf.ui.Ui;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+
+/** Hold the key, point, let go. The mouse wheel, the arrows and the arrow keys turn to more emotes. */
+public final class EmoteWheel extends FgfScreen {
+	private static final int SLOTS = 8;
+	private static int page;
+	private final KeyMapping key;
+	private int over = -1, old = -1, way = 1;
+	private float turn = 1;
+
+	public EmoteWheel(KeyMapping key) {
+		super("Emotes", null);
+		this.key = key;
+	}
+
+	private static int pages() {
+		return (Emotes.choice().size() + SLOTS - 1) / SLOTS;
+	}
+
+	/** Turns the wheel to the next or the previous emotes. */
+	public void turn(int by) {
+		if (pages() < 2 || by == 0) return;
+		old = page;
+		way = by;
+		page = Math.floorMod(page + by, pages());
+		turn = Anim.enabled ? 0 : 1;
+		ui.click();
+	}
+
+	/** One set of emotes. shift = turned out of its place, show = 0..1. */
+	private void set(int p, float cx, float cy, float r, float shift, float show, boolean live) {
+		float all = ui.alpha;
+		ui.alpha = all * show;
+		for (int i = 0; i < SLOTS && p * SLOTS + i < Emotes.choice().size(); i++) {
+			var e = Emotes.choice().get(p * SLOTS + i);
+			boolean on = live && i == over;
+			double a = i * Math.PI * 2 / SLOTS - Math.PI / 2 + shift;
+			float grow = live ? ui.follow(Ui.id("wheel", i), on ? 1 : 0, true) : 0, size = 0.7f + 0.3f * show, w = (112 + 10 * grow) * size, h = (40 + 5 * grow) * size, mx = cx + (float) Math.cos(a) * r * 1.25f, y = cy + (float) Math.sin(a) * r - h / 2;
+			ui.rect(mx - w / 2, y, w, h, Theme.R, on ? Theme.accent : Theme.glass(0xE6));
+			int c = on ? Theme.on(Theme.accent) : Theme.TEXT;
+			ui.center(SdfFont.BOLD, ui.fit(SdfFont.BOLD, T.t(e.name), 9.5f * size, w - 12), mx, y + h / 2 - 11 * size, 9.5f * size, c);
+			ui.center(SdfFont.TEXT, T.t(e.group), mx, y + h / 2 + 3 * size, 7.5f * size, Theme.alpha(c, 0.7f));
+		}
+		ui.alpha = all;
+	}
+
+	@Override
+	protected void draw(float in) {
+		int pages = pages();
+		page = Math.min(page, pages - 1);
+		if (ui.scroll != 0) turn(-(int) Math.signum(ui.scroll));
+		if (ui.pressed(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT)) turn(1);
+		if (ui.pressed(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT)) turn(-1);
+		turn = Math.min(1, turn + ui.dt / 0.38f);
+		float cx = vw / 2, cy = vh / 2 - 12, r = 142 * in, dx = ui.mx - cx, dy = ui.my - cy, t = Anim.outCubic(turn), step = (float) (Math.PI * 2 / SLOTS) * 1.6f;
+		ui.alpha = Math.min(1, in);
+		over = dx * dx + dy * dy < 45 * 45 || arrow() != 0 ? -1 : Math.floorMod(Math.round((float) (Math.atan2(dy, dx) + Math.PI / 2) / (float) (Math.PI * 2 / SLOTS)), SLOTS);
+		if (page * SLOTS + over >= Emotes.choice().size()) over = -1;
+		// the old set turns out of the wheel, the new one turns in from the other side
+		if (turn < 1 && old >= 0) set(old, cx, cy, r * (1 + 0.35f * t), -way * step * t, 1 - t, false);
+		set(page, cx, cy, r * (0.65f + 0.35f * t), way * step * (1 - t), Math.max(0.01f, t), true);
+		ui.center(SdfFont.WIDE, ui.fit(SdfFont.WIDE, over < 0 ? T.t("Emotes") : T.t(Emotes.choice().get(page * SLOTS + over).name), 13, 170), cx, cy - 12, 13, Theme.TEXT);
+		ui.center(SdfFont.TEXT, Beat.steady() ? Math.round(Beat.bpm()) + " BPM" : T.t("No beat, own pace"), cx, cy + 6, 8.5f, Theme.MUTED);
+		if (pages < 2) return;
+		// the bar below shows that there is more, and how to get there
+		float w = 330, x = cx - w / 2, y = cy + 196;
+		ui.glass(x, y, w, 44, 10, Theme.glass(0xD8));
+		for (int side = -1; side <= 1; side += 2) {
+			boolean hot = arrow() == side;
+			float push = side * (turn < 1 && way == side ? 5 * (float) Math.sin(turn * Math.PI) : 1.5f * (float) Math.sin(ui.time * 3)), ax = side < 0 ? x + 8 : x + w - 38;
+			ui.rect(ax, y + 7, 30, 30, 7, hot ? Theme.accent : Theme.wash(0x22));
+			Icons.draw(ui, side < 0 ? "back" : "next", ax + 7 + push, y + 14, 16, hot ? Theme.on(Theme.accent) : Theme.TEXT);
+		}
+		// a mouse whose wheel moves
+		float wx = x + 52, wheel = (ui.time * 0.9f) % 1;
+		ui.ring(wx, y + 11, 15, 23, 7.5f, 1.3f, Theme.TEXT);
+		ui.rect(wx + 6.4f, y + 14.5f + 6 * wheel, 2.2f, 5, 1.1f, Theme.alpha(Theme.accent, 1 - wheel * 0.8f));
+		ui.text(SdfFont.BOLD, T.t("Turn the mouse wheel for more"), wx + 25, y + 9, 10, Theme.TEXT);
+		float at = Anim.enabled ? ui.follow(Ui.id("wheel-page", 0), page, true) : page;
+		for (int i = 0; i < pages; i++) ui.circle(wx + 28 + i * 13, y + 31, 2.4f, Theme.FAINT);
+		ui.rect(wx + 28 + at * 13 - 5, y + 28.4f, 10, 5.2f, 2.6f, Theme.accent);
+		ui.text(SdfFont.TEXT, (page + 1) + " / " + pages, wx + 32 + pages * 13, y + 26.5f, 8.5f, Theme.MUTED);
+	}
+
+	/** -1 or 1 while the mouse is on an arrow of the bar. */
+	private int arrow() {
+		float x = vw / 2 - 165, y = vh / 2 + 184;
+		if (pages() < 2 || ui.my < y || ui.my > y + 44) return 0;
+		return ui.mx >= x && ui.mx < x + 44 ? -1 : ui.mx > x + 286 && ui.mx <= x + 330 ? 1 : 0;
+	}
+
+	private void pick() {
+		if (over >= 0) Emotes.play(Emotes.choice().get(page * SLOTS + over).id);
+		onClose();
+	}
+
+	@Override
+	public boolean keyReleased(KeyEvent e) {
+		if (KeyBindingHelper.getBoundKeyOf(key).getValue() == e.key()) pick();
+		return true;
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent e, boolean doubled) {
+		int side = arrow();
+		if (side != 0) turn(side);
+		else pick();
+		return true;
+	}
+}

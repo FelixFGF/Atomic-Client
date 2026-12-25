@@ -1,0 +1,12 @@
+plugins { id 'application' }
+
+repositories { mavenCentral() }
+java { toolchain { } }
+tasks.withType(JavaCompile).configureEach { options.release = 21; options.encoding = 'UTF-8' }
+dependencies {
+	testImplementation 'org.junit.jupiter:junit-jupiter:5.13.4'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+application { mainClass = 'dev.fgf.relay.Relay' }
+jar { manifest { attributes 'Main-Class': 'dev.fgf.relay.Relay' } }
+test { useJUnitPlatform() }

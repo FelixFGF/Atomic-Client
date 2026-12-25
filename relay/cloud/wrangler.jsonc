@@ -1,0 +1,10 @@
+{
+	"name": "atomic-relay",
+	"main": "worker.js",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"observability": { "enabled": false }, // no log of visitors
+	"durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "PICTURES", "class_name": "Pictures" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }, { "tag": "v2", "new_sqlite_classes": ["Pictures"] }],
+	"assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": true }
+}

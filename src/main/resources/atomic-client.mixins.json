@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "dev.fgf.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["PlayerInfoMixin", "SkinManagerInvoker", "AbstractButtonMixin", "AbstractSliderButtonMixin", "BossHealthOverlayMixin", "ClientLevelDataMixin", "ClientLevelMixin", "ScreenEffectRendererMixin", "AdvancementToastMixin", "AnimationStateAccessor",
+    "ParticleAlphaInvoker", "SkyFlashInvoker", "SoundEngineMixin", "AvatarRendererMixin", "CameraMixin", "ChatComponentMixin", "ChatLinesMixin", "ChatScreenMixin", "CommonPacketsMixin", "EndCrystalRendererMixin", "DamageEventMixin", "DebugOverlayMixin", "NoclipMixin", "SpriteContentsMixin", "FlameMixin", "FogRendererMixin", "FovModifierMixin", "FramerateLimitTrackerMixin", "GameRendererMixin", "GuiGraphicsMixin", "GuiMixin", "GuiRendererMixin", "IntegratedPlayerListMixin", "IntegratedServerMixin", "KickCommandMixin", "ItemEntityRendererMixin", "ItemInHandLayerMixin", "ItemStackMixin", "ItemInHandRendererMixin", "InventoryScreenMixin", "LevelRendererMixin", "LightTextureMixin", "LivingEntityRendererMixin", "LoadingInfo$Connect", "LoadingInfo$Level", "LoadingInfo$Progress", "LoadingOverlayMixin", "LoadingScreensMixin", "MannequinInvoker", "WindowInvoker", "WindowMixin", "MinecraftMixin", "MouseHandlerMixin", "NameTagRendererMixin", "NameTagStorageMixin", "ParticleEngineMixin", "PlayerModelMixin", "PlayerTabOverlayMixin", "ScreenMixin", "SkyRendererMixin", "WeatherEffectRendererMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

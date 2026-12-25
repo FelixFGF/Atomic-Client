@@ -1,0 +1,16 @@
+{
+  "key.category.atomic-client.fgf": "Atomic Client",
+  "key.atomic-client.overlay": "Open Atomic settings",
+  "key.atomic-client.notification": "Answer the newest invitation",
+  "key.atomic-client.record": "Start / stop recording",
+  "key.atomic-client.clip": "Save clip",
+  "key.atomic-client.helper": "Open AI helper",
+  "key.atomic-client.waypoints": "Open the waypoint menu",
+  "key.atomic-client.effects": "All effects on or off",
+  "key.atomic-client.talk": "Talk to Atomic",
+  "key.atomic-client.stopwatch": "Stopwatch: start and stop",
+  "key.atomic-client.emotes": "Emote wheel (hold)",
+  "key.atomic-client.zoom": "Zoom",
+  "key.atomic-client.freelook": "Look around freely",
+  "key.atomic-client.waypoint": "Save a waypoint here"
+}

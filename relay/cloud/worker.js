@@ -1,0 +1,467 @@
+/**
+ * Atomic relay for the free plan of Cloudflare Workers. Same protocol as the Java relay next to it.
+ * One Durable Object holds everything in memory while people are connected. Nothing is logged. Stored are: fingerprints of official jars, the list of ranks
+ * the maker of the client gives away by hand (account id, name and rank), the friend list and open requests of every account
+ * (so they are the same on every PC), and for the number of players one fingerprint per account, made with a secret key
+ * that stays here. The stored lists are filed under that fingerprint.
+ * Worlds and files run through it encrypted from end to end, the relay cannot read them.
+ */
+import { prove, official } from './proof.js';
+import { RELEASES } from './releases.js';
+import { web } from './pictures.js';
+export { Pictures } from './pictures.js';
+
+const MAX_USERS = 2000, MAX_MESSAGE = 16384, MAX_SEEN = 250, PER_SECOND = 60, ASKS = 8, MAX_FRIENDS = 250, FLOOD = 2000, MAX_PIPES = 200, MAX_CHUNK = 1 << 20;
+const NOTES = new Set(['world', 'knock', 'offer', 'msg', 'came']); // msg: chat between friends, passed on and never stored
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const secret = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+const ids = (s, max) => s.split(',').filter(x => UUID.test(x)).slice(0, max).map(x => x.toLowerCase());
+const emote = s => s.split(';')[8] ?? '';
+const OWNER_NAME = 'FelixFGF', OWNER = 9, MAX_RANKS = 1000;
+// things that belong to a rank, a higher rank may wear the things of the lower ones. Nothing else depends on ranks.
+const NEEDS = { Developer: OWNER, 'Co-Creator': 4, 'Idea bulb': 4, Nucleus: 3, 'Nucleus orbit': 3, VIP: 2, 'VIP crown': 2, Supporter: 1, 'Supporter spark': 1 };
+
+export default {
+	async fetch(request, env, context) {
+		if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return web(request, env, context);
+		// browsers always send an origin, the client never does: no web page may talk to the relay
+		if (request.headers.has('Origin')) return new Response(null, { status: 400 });
+		return env.HUB.get(env.HUB.idFromName('hub')).fetch(request);
+	},
+};
+
+export class Hub {
+	constructor(state, env) {
+		this.check = env.LOGIN !== 'off'; // off only in the local test
+		this.env = env;
+		this.users = new Map();
+		this.lines = new Map(); // one-time keys for a direct line between two friends
+		this.waiting = new Map(); // address -> connections that have not logged in yet, only a number in memory
+		this.pipes = 0;
+		this.storage = state.storage;
+		this.ranks = new Map(); // account id, or '?' + name in small letters until that account comes online
+		this.owner = null;
+		this.total = 0; // accounts that ever connected
+		this.builds = []; // fingerprints of official jars, learned from the maker's own game
+		this.key = null;
+		this.telling = false;
+		state.blockConcurrencyWhile(async () => {
+			this.owner = await this.storage.get('owner') ?? null;
+			this.ranks = await this.storage.get('ranks') ?? new Map();
+			this.total = await this.storage.get('total') ?? 0;
+			this.builds = await this.storage.get('builds') ?? [];
+			this.key = await this.storage.get('key') ?? null;
+			if (!this.key) await this.storage.put('key', this.key = secret(32));
+		});
+	}
+
+	/** Fingerprint of an account, nobody without the key can turn it back. */
+	async mark(id) {
+		const e = new TextEncoder(), k = await crypto.subtle.importKey('raw', e.encode(this.key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+		return hex(await crypto.subtle.sign('HMAC', k, e.encode(id))).slice(0, 32);
+	}
+
+	/** Counts an account once. */
+	async met(id) {
+		const mark = 'p:' + await this.mark(id);
+		await this.storage.transaction(async t => {
+			if (await t.get(mark)) return;
+			const total = (await t.get('total') ?? 0) + 1;
+			await t.put({ [mark]: 1, total });
+			this.total = total;
+		});
+		this.tellCount();
+	}
+
+	/** Tells everybody the two numbers, at most every five seconds. */
+	tellCount() {
+		if (this.telling) return;
+		this.telling = true;
+		setTimeout(() => {
+			this.telling = false;
+			for (const u of [...this.users.values()]) u.send('COUNT', this.users.size, this.total);
+		}, 5000);
+	}
+
+	/** The account that first proves the name of the maker is the owner for good, a later owner of that name is not. */
+	rank(id, name) {
+		if (name === OWNER_NAME && !this.owner) this.storage.put('owner', this.owner = id);
+		if (id === this.owner) return OWNER;
+		const waiting = this.ranks.get('?' + name.toLowerCase());
+		if (waiting) {
+			this.ranks.delete('?' + name.toLowerCase());
+			this.ranks.set(id, { rank: waiting.rank, name });
+			this.storage.put('ranks', this.ranks);
+		}
+		return this.ranks.get(id)?.rank ?? 0;
+	}
+
+	async fetch(request) {
+		const from = request.headers.get('CF-Connecting-IP') ?? '';
+		if ((this.waiting.get(from) ?? 0) >= 20 || this.users.size >= MAX_USERS) return new Response(null, { status: 503 });
+		const [client, server] = Object.values(new WebSocketPair());
+		server.accept();
+		server.binaryType = 'arraybuffer';
+		new User(this, server, from, new URL(request.url).host);
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	count(from, by) {
+		const n = (this.waiting.get(from) ?? 0) + by;
+		if (n > 0) this.waiting.set(from, n);
+		else this.waiting.delete(from);
+	}
+}
+
+class User {
+	constructor(hub, ws, from, host) {
+		Object.assign(this, { hub, ws, from, host, id: null, name: '', outfit: '', server: '', key: '', rank: 0, wish: '', emoteSince: Date.now(), friends: new Set(), seen: new Set(), party: null, hidden: false, stage: 'hello', window: 0, count: 0, asks: 0, flow: false, other: null, early: [] });
+		hub.count(from, 1);
+		this.counted = true;
+		this.timer = setTimeout(() => this.end(4003, 'login took too long'), 30000);
+		ws.addEventListener('message', e => {
+			this.message(e.data).catch(() => this.end(4004, 'message'));
+		});
+		ws.addEventListener('close', () => this.end());
+		ws.addEventListener('error', () => this.end());
+	}
+
+	known() {
+		clearTimeout(this.timer);
+		if (this.counted) this.hub.count(this.from, -1);
+		this.counted = false;
+	}
+
+	send(...fields) {
+		try {
+			this.ws.send(fields.join('\t'));
+		} catch {
+			this.end();
+		}
+	}
+
+	async message(data) {
+		if (this.stage === 'pipe') return this.bytes(data);
+		const now = Date.now();
+		if (now - this.window > 1000) {
+			this.window = now;
+			this.count = this.asks = 0;
+		}
+		if (typeof data !== 'string' || data.length > MAX_MESSAGE) return this.end(4004, 'message');
+		// questions only cost an answer: too many stay unanswered. Older clients ask in every frame and must not be thrown out for it.
+		if (/^(FIND|RANKS)\b/.test(data)) {
+			if (++this.asks > FLOOD) return this.end(4008, 'too fast');
+			if (this.asks > ASKS) return;
+		} else if (++this.count > PER_SECOND) return this.end(4008, 'too fast');
+		if (this.stage === 'hello') return data.startsWith('PIPE\t') ? this.pipe(data.slice(5)) : this.hello(data.split('\t'));
+		if (this.stage === 'ready') {
+			if (data.startsWith('BUILD\t')) return void (this.build = data.slice(6, 70));
+			this.stage = 'checking';
+			let name;
+			try {
+				name = await prove(data.split('\t'), this.host, this.nonce, this.claimed);
+			} catch (e) {
+				return this.end(4001, String(e.message).slice(0, 60)); // only says which check failed
+			}
+			return this.welcome(name);
+		}
+		if (this.stage !== 'in') return this.end();
+		await this.handle(data.split('\t'));
+	}
+
+	hello(a) {
+		if (a.length !== 4 || a[0] !== 'HELLO' || a[1] !== '1' || !/^\w{2,16}$/.test(a[2]) || !UUID.test(a[3])) return this.end();
+		this.name = a[2];
+		this.claimed = a[3].toLowerCase();
+		if (!this.hub.check) return this.welcome(a[2]);
+		this.stage = 'ready';
+		this.nonce = secret(20);
+		this.send('CHECK', this.nonce, 'key', 'build');
+	}
+
+	welcome(name) {
+		if (this.stage === 'over') return;
+		this.known();
+		this.name = name;
+		this.id = this.claimed;
+		this.rank = this.hub.rank(this.id, name);
+		const { builds, storage } = this.hub;
+		if (this.rank === OWNER) {
+			if (/^[0-9a-f]{64}$/.test(this.build ?? '') && !builds.includes(this.build)) storage.put('builds', this.hub.builds = [...builds, this.build].slice(-200));
+		} else if (this.hub.check && !official([...RELEASES, ...builds], this.build)) return this.end(4009, 'unofficial build');
+		this.stage = 'in';
+		const old = this.hub.users.get(this.id);
+		if (old) old.end(4002, 'signed in again');
+		this.hub.users.set(this.id, this);
+		this.send('WELCOME', name);
+		this.send('RANK', this.rank);
+		this.send('COUNT', this.hub.users.size, this.hub.total);
+		this.hub.met(this.id).catch(() => {}); // only a number, never a reason to fail
+		this.stored(() => {}).catch(() => {});
+	}
+
+	/** The saved friends of this account. change edits them, then they are written and, with no change asked for, sent. One after the other. */
+	stored(change, tell = true) {
+		return this.saving = (this.saving ?? Promise.resolve()).catch(() => {}).then(async () => {
+			const k = 'f:' + await this.hub.mark(this.id), kept = await this.hub.storage.get(k) ?? { friends: {}, sent: [] };
+			const before = JSON.stringify(kept);
+			change(kept);
+			if (JSON.stringify(kept) !== before) await this.hub.storage.put(k, kept);
+			if (tell) this.send('LIST', Object.entries(kept.friends).map(e => e.join(',')).join(';'), kept.sent.join(';'));
+		});
+	}
+
+	handle(a) {
+		const x = a[1] ?? '', { users } = this.hub;
+		switch (a[0]) {
+			case 'LOOK': return this.look(x);
+			case 'STATE':
+				this.server = x.length < 120 && /^([\w.:\-]*|@)$/.test(x) ? x : '';
+				return this.tellAll();
+			case 'KEY': // public half, friends compare it themselves
+				if (/^[A-Za-z0-9+/=]{40,80}$/.test(x)) this.key = x;
+				return this.tellAll();
+			// only these change the stored list: an old client or an empty install never wipes it
+			case 'KEEP': return this.stored(kept => {
+				for (const [id, name] of x.split(';').map(e => e.split(','))) if (UUID.test(id) && /^\w{2,16}$/.test(name ?? '') && (id.toLowerCase() in kept.friends || Object.keys(kept.friends).length < MAX_FRIENDS)) kept.friends[id.toLowerCase()] = name;
+			}, false);
+			case 'DROP': return this.stored(kept => { delete kept.friends[x.toLowerCase()]; }, false);
+			case 'WANT': return /^\w{2,16}$/.test(x) ? this.stored(kept => { kept.sent = [...new Set([...kept.sent, x.toLowerCase()])].slice(-20); }, false) : undefined;
+			case 'UNWANT': return this.stored(kept => { kept.sent = kept.sent.filter(n => n !== x.toLowerCase()); }, false);
+			case 'FRIENDS': return this.setFriends(new Set(ids(x, MAX_SEEN)));
+			case 'SEE': return this.see(new Set(ids(x, MAX_SEEN)));
+			case 'ASK': {
+				const u = [...users.values()].find(u => u !== this && u.name.toLowerCase() === x.toLowerCase());
+				return u ? u.send('ASKED', this.id, this.name) : this.send('ERROR', 'offline');
+			}
+			case 'YES': return this.to(x)?.send('ADDED', this.id, this.name);
+			case 'NO': return this.to(x)?.send('REFUSED', this.id, this.name);
+			case 'HIDE':
+				this.hidden = x === '1';
+				return;
+			case 'FIND': { // who uses Atomic right now: names only, no status, nobody who switched it off
+				if (!/^\w{0,16}$/.test(x)) return;
+				const q = x.toLowerCase(), hits = [];
+				for (const u of users.values()) {
+					if (u !== this && !u.hidden && u.name.toLowerCase().startsWith(q)) hits.push(u.id + ',' + u.name);
+					if (hits.length >= 20) break;
+				}
+				return this.send('FOUND', x, hits.join(';'));
+			}
+			case 'INVITE':
+				if (this.mutual(x) && this.server) this.to(x).send('INVITED', this.id, this.name, this.server);
+				return;
+			case 'NOTE':
+				if (this.mutual(x) && a.length === 4 && NOTES.has(a[2]) && a[3].length <= (a[2] === 'msg' ? 800 : 160)) this.to(x).send('NOTE', this.id, this.name, a[2], a[3]);
+				return;
+			case 'LINK':
+				if (this.mutual(x) && a.length === 3 && /^[a-z0-9:]{1,24}$/.test(a[2])) this.link(this.to(x), a[2]);
+				return;
+			case 'SHOT': return this.shot();
+			case 'UNSHOT': return this.unshot(x);
+			case 'PARTY': return this.group(x, a[2] ?? '');
+			case 'RANKS': return this.rank === OWNER ? this.ranks() : undefined;
+			case 'SETRANK': return this.rank === OWNER && /^\w{2,16}$/.test(x) && /^[0-4]$/.test(a[2]) ? this.setRank(x, +a[2]) : undefined;
+		}
+	}
+
+	/** A ticket to upload one picture. */
+	async shot() {
+		if (Date.now() - (this.shotAt ?? 0) < 2000) return this.send('TICKET', '', 'fast');
+		this.shotAt = Date.now();
+		const p = this.hub.env.PICTURES, r = await p.get(p.idFromName('all')).fetch('https://pictures/ticket/' + await this.hub.mark(this.id));
+		this.send('TICKET', r.ok ? await r.text() : '', r.ok ? '' : 'many');
+	}
+
+	async unshot(id) {
+		if (!/^[A-Za-z0-9]{12}$/.test(id)) return;
+		const p = this.hub.env.PICTURES;
+		await p.get(p.idFromName('all')).fetch('https://pictures/drop/' + id + '?who=' + (this.rank === OWNER ? 'owner' : await this.hub.mark(this.id)));
+	}
+
+	to(id) {
+		return this.hub.users.get(id.toLowerCase());
+	}
+
+	/** Status is visible only if both have each other in the list. */
+	mutual(id) {
+		const u = this.to(id);
+		return !!u && this.friends.has(u.id) && u.friends.has(this.id);
+	}
+
+	look(s) {
+		if (s.length > 300) return;
+		this.wish = s;
+		s = s.split(';').map((p, i) => i < 5 && (NEEDS[p] ?? 0) > this.rank ? 'None' : p).join(';');
+		if (emote(s) !== emote(this.outfit)) this.emoteSince = Date.now();
+		this.outfit = s;
+		for (const u of this.hub.users.values()) if (u.seen.has(this.id)) this.show(u);
+	}
+
+	/** Sends this user's look to u, with the age of the emote so everybody dances in step. */
+	show(u) {
+		u.send('USER', this.id, this.name, this.outfit, Date.now() - this.emoteSince, this.rank);
+	}
+
+	/** Only for the owner: everybody with a rank. */
+	ranks() {
+		this.send('RANKS', [...this.hub.ranks].map(([id, r]) => r.name + ',' + r.rank + ',' + (this.hub.users.has(id) ? 1 : 0)).join(';'));
+	}
+
+	setRank(name, rank) {
+		const { ranks, users, storage } = this.hub, low = name.toLowerCase(), u = [...users.values()].find(u => u.name.toLowerCase() === low);
+		if (u?.rank === OWNER) return;
+		for (const [id, r] of ranks) if (r.name.toLowerCase() === low || id === u?.id) ranks.delete(id);
+		if (rank > 0 && ranks.size < MAX_RANKS) ranks.set(u ? u.id : '?' + low, { rank, name: u ? u.name : name });
+		storage.put('ranks', ranks);
+		if (u) {
+			u.rank = rank;
+			u.send('RANK', rank);
+			u.look(u.wish);
+		}
+		this.ranks();
+	}
+
+	see(now) {
+		const before = this.seen;
+		this.seen = now;
+		for (const t of now) {
+			const u = this.hub.users.get(t);
+			if (u && u !== this && !before.has(t)) u.show(this);
+		}
+	}
+
+	tell(u) {
+		u?.send('FRIEND', this.id, this.name, 1, this.server, this.key);
+	}
+
+	tellAll() {
+		for (const f of this.friends) if (this.mutual(f)) this.tell(this.to(f));
+	}
+
+	setFriends(now) {
+		const before = this.friends;
+		this.friends = now;
+		for (const f of now) if (this.mutual(f)) {
+			this.to(f).tell(this);
+			if (!before.has(f)) this.tell(this.to(f));
+		}
+		for (const f of before) {
+			const u = this.to(f);
+			if (!now.has(f) && u?.friends.has(this.id)) u.send('FRIEND', this.id, this.name, 0, '');
+		}
+	}
+
+	group(what, target) {
+		if (what === 'leave') return this.leave();
+		const u = UUID.test(target) ? this.to(target) : null;
+		if (!u) return;
+		if (what === 'invite' && this.mutual(target)) {
+			if (!this.party) {
+				this.party = { members: new Set([this]), asked: new Set() };
+				this.update(this.party);
+			}
+			if (this.party.members.size >= 12) return;
+			this.party.asked.add(u.id);
+			u.send('PARTYASK', this.id, this.name);
+		} else if (what === 'join' && u.party?.asked.delete(this.id)) {
+			this.leave();
+			this.party = u.party;
+			this.party.members.add(this);
+			this.update(this.party);
+		}
+	}
+
+	leave() {
+		const p = this.party;
+		if (!p) return;
+		this.party = null;
+		p.members.delete(this);
+		if (this.stage !== 'over') this.send('PARTY', '');
+		this.update(p);
+	}
+
+	update(p) {
+		const all = [...p.members].map(m => m.id + ',' + m.name).join(';');
+		for (const m of [...p.members]) m.send('PARTY', all);
+	}
+
+	// ---- direct lines ----
+
+	/** The one who said yes sends LINK. Both get the same secret key and open a pipe with it. */
+	link(u, what) {
+		const now = Date.now(), { lines } = this.hub;
+		for (const [k, l] of lines) if (now - l.since > 60000) lines.delete(k);
+		if (lines.size >= 2 * MAX_PIPES) return;
+		const key = secret(24);
+		lines.set(key, { since: now, first: null });
+		this.send('LINK', key, u.id, what, 1);
+		u.send('LINK', key, this.id, what, 0);
+	}
+
+	pipe(data) {
+		const [key, version] = data.split('\t'), line = this.hub.lines.get(key);
+		if (!line || this.hub.pipes >= MAX_PIPES) return this.end();
+		this.known();
+		this.stage = 'pipe';
+		this.flow = version === '2';
+		if (!line.first) {
+			line.first = this;
+			this.timer = setTimeout(() => this.other || this.end(), 20000);
+			return;
+		}
+		this.hub.lines.delete(key);
+		if (line.first.stage !== 'pipe') return this.end();
+		this.hub.pipes++;
+		this.paired = line.first.paired = true;
+		this.other = line.first;
+		this.other.other = this;
+		if (this.flow && this.other.flow) { // both count what they have read, so nobody sends more than the other can take
+			this.send('FLOW');
+			this.other.send('FLOW');
+		}
+		for (const d of this.other.early) this.ws.send(d);
+		this.other.early = [];
+	}
+
+	// A Worker cannot see how fast the other side reads: unread bytes would pile up in its memory until all connections break. So the clients
+	// tell each other how many bytes they have read (short text messages) and wait. Clients before that only limit their speed.
+	bytes(data) {
+		const size = data.byteLength ?? data.length;
+		if (typeof data === 'string' ? !this.flow || !/^\d{1,15}$/.test(data) : size > MAX_CHUNK) return this.end();
+		if (this.other) this.other.ws.send(data);
+		else if (typeof data !== 'string' && this.early.length < 64) this.early.push(data);
+		else this.end();
+	}
+
+	end(code = 1000, reason = '') {
+		if (this.stage === 'over') return;
+		const was = this.stage;
+		this.stage = 'over';
+		this.known();
+		try {
+			this.ws.close(code, reason);
+		} catch {
+			// already closed
+		}
+		if (was === 'pipe') {
+			const o = this.other;
+			this.other = null;
+			if (this.paired && o && o.stage !== 'over') {
+				this.hub.pipes--;
+				o.end();
+			}
+			return;
+		}
+		if (!this.id || this.hub.users.get(this.id) !== this) return;
+		this.hub.users.delete(this.id);
+		this.hub.tellCount();
+		this.leave();
+		for (const u of [...this.hub.users.values()]) {
+			if (u.seen.has(this.id)) u.send('GONE', this.id);
+			if (this.friends.has(u.id) && u.friends.has(this.id)) u.send('FRIEND', this.id, this.name, 0, '');
+		}
+	}
+}

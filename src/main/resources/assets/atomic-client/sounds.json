@@ -1,0 +1,171 @@
+{
+  "ui.tick": {
+    "sounds": [{ "name": "atomic-client:ui/tick" }]
+  },
+  "ui.soft": {
+    "sounds": [{ "name": "atomic-client:ui/soft" }]
+  },
+  "ui.glass": {
+    "sounds": [{ "name": "atomic-client:ui/glass" }]
+  },
+  "ui.wood": {
+    "sounds": [{ "name": "atomic-client:ui/wood" }]
+  },
+  "hit.bubble": {
+    "sounds": [{ "name": "atomic-client:hit/bubble" }]
+  },
+  "hit.drop": {
+    "sounds": [{ "name": "atomic-client:hit/drop" }]
+  },
+  "hit.tok": {
+    "sounds": [{ "name": "atomic-client:hit/tok" }]
+  },
+  "hit.crit_spark": {
+    "sounds": [{ "name": "atomic-client:hit/crit_spark" }]
+  },
+  "hit.crit_punch": {
+    "sounds": [{ "name": "atomic-client:hit/crit_punch" }]
+  },
+  "hit.crit_shatter": {
+    "sounds": [{ "name": "atomic-client:hit/crit_shatter" }]
+  },
+  "hit.pop": {
+    "sounds": [{ "name": "atomic-client:hit/pop" }]
+  },
+  "armor.alarm": {
+    "sounds": [{ "name": "atomic-client:armor/alarm" }]
+  },
+  "armor.crack": {
+    "sounds": [{ "name": "atomic-client:armor/crack" }]
+  },
+  "armor.bell": {
+    "sounds": [{ "name": "atomic-client:armor/bell" }]
+  },
+  "finale.music": {
+    "sounds": [
+      {
+        "name": "atomic-client:finale/music",
+        "stream": true
+      }
+    ]
+  },
+  "finale.music_fast": {
+    "sounds": [
+      {
+        "name": "atomic-client:finale/music_fast",
+        "stream": true
+      }
+    ]
+  },
+  "finale.effects": {
+    "sounds": [
+      {
+        "name": "atomic-client:finale/effects",
+        "stream": true
+      }
+    ]
+  },
+  "finale.effects_fast": {
+    "sounds": [
+      {
+        "name": "atomic-client:finale/effects_fast",
+        "stream": true
+      }
+    ]
+  },
+  "finale.voice": {
+    "sounds": [
+      {
+        "name": "atomic-client:finale/voice",
+        "stream": true
+      }
+    ]
+  },
+  "finale.voice_fast": {
+    "sounds": [
+      {
+        "name": "atomic-client:finale/voice_fast",
+        "stream": true
+      }
+    ]
+  },
+  "quit.power": {
+    "sounds": [
+      {
+        "name": "atomic-client:quit/power"
+      }
+    ]
+  },
+  "quit.glitch": {
+    "sounds": [
+      {
+        "name": "atomic-client:quit/glitch"
+      }
+    ]
+  },
+  "quit.implode": {
+    "sounds": [
+      {
+        "name": "atomic-client:quit/implode"
+      }
+    ]
+  },
+  "firework.launch": {
+    "sounds": [
+      {
+        "name": "atomic-client:firework/launch"
+      }
+    ]
+  },
+  "firework.burst_a": {
+    "sounds": [
+      {
+        "name": "atomic-client:firework/burst_a"
+      }
+    ]
+  },
+  "firework.burst_b": {
+    "sounds": [
+      {
+        "name": "atomic-client:firework/burst_b"
+      }
+    ]
+  },
+  "firework.crackle": {
+    "sounds": [
+      {
+        "name": "atomic-client:firework/crackle"
+      }
+    ]
+  },
+  "firework.bell": {
+    "sounds": [
+      {
+        "name": "atomic-client:firework/bell"
+      }
+    ]
+  },
+  "firework.rise": {
+    "sounds": [
+      {
+        "name": "atomic-client:firework/rise"
+      }
+    ]
+  },
+  "firework.crown": {
+    "sounds": [
+      {
+        "name": "atomic-client:firework/crown",
+        "stream": true
+      }
+    ]
+  },
+  "firework.crown_voice": {
+    "sounds": [
+      {
+        "name": "atomic-client:firework/crown_voice",
+        "stream": true
+      }
+    ]
+  }
+}
