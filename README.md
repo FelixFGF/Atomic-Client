@@ -122,7 +122,7 @@ No.
 
 No author can prove that their own file is harmless. You can check it:
 
-- Download only from this page. Modrinth shows the file hashes of every version.
+- Download only from this page or the [official GitHub releases](https://github.com/FelixFGF/Atomic-Client/releases). Modrinth shows the file hashes of every version.
 - The source code is on [GitHub](https://github.com/FelixFGF/Atomic-Client) (you may read it, the licence does not allow changing or re-uploading it).
 - The jar is not obfuscated. Open it with any archive tool or Java decompiler. It contains no `.exe`, `.dll` or nested `.jar` files.
 - Decompile it and search for `joinServer` (confirming your session with Mojang) and `api.minecraftservices.com` (skin upload): these are the two places that use the token.
