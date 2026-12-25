@@ -123,6 +123,7 @@ No.
 No author can prove that their own file is harmless. You can check it:
 
 - Download only from this page. Modrinth shows the file hashes of every version.
+- The source code is on [GitHub](https://github.com/FelixFGF/Atomic-Client) (you may read it, the licence does not allow changing or re-uploading it).
 - The jar is not obfuscated. Open it with any archive tool or Java decompiler. It contains no `.exe`, `.dll` or nested `.jar` files.
 - Decompile it and search for `joinServer` (confirming your session with Mojang) and `api.minecraftservices.com` (skin upload): these are the two places that use the token.
 - Watch the connections with a tool such as TCPView. The client's servers: the Atomic relay (`atomic-relay.felixfgf-live.workers.dev`), Mojang, Modrinth, `lrclib.net` (lyrics), `subtiers.net` (player tiers), `translate.google.com` (only when you press Translate on a chat message), and, only if you set up the optional assistant with your own key, the AI provider you pick.
