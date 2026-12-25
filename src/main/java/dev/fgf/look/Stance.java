@@ -52,7 +52,7 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 	void pose(PlayerModel m, AvatarRenderState s, Outfit.Worn w) {
 		boolean mine = w.o == Wear.own;
 		int[] o = w.o.stance;
-		if (mine ? !on() : o == null) return;
+		if (mine ? !on() && !w.preview : o == null) return;
 		int standing = mine ? idle.v : o[0], running = mine ? run.v : o[1], walking = mine ? walk.v : o[2], hits = mine ? hit.v : o[3];
 		int code = mine ? code() : o[4];
 		boolean jumps = code % 10 != 0;
@@ -74,6 +74,7 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 			a.tilt = s.xRot;
 		}
 		int away = code / 100 % 10, wait = code / 1000 > 0 ? 10 * (code / 1000) : 60;
+		if (w.away) a.awaySince = now - (wait + 3) * 1_000_000_000L;
 		boolean gone = away > 0 && now - a.awaySince > wait * 1_000_000_000L;
 		a.chair = Mth.clamp(a.chair + (gone ? 1.1f : -4) * dt, 0, 1);
 		if (w.ground && !a.was) a.land = 1;
@@ -387,14 +388,28 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 		}
 	}
 
-	/** Shows standing, walking, running and hitting one after the other. */
+	private int[] seen;
+	private int changed = -1;
+	private float until;
+
+	/** Shows the motion that was just changed; left alone it goes through all of them. */
 	@Override
 	public float inspect(dev.fgf.ui.Ui u, float x, float y, float w) {
-		float t = u.time % 10;
-		int part = t < 2 ? 0 : t < 5 ? 1 : t < 7.5f ? 2 : 3;
-		String[] names = {"Standing", "Walking", "Running", "Hitting"};
+		int[] now = {idle.v, walk.v, run.v, hit.v, jump.v ? 1 : 0, leap.v, hurt.v, afk.v};
+		if (seen != null) for (int i = 0; i < now.length; i++) if (now[i] != seen[i]) {
+			changed = i;
+			until = u.time + 8;
+		}
+		seen = now;
+		float t = u.time % 16;
+		int part = u.time < until ? new int[]{0, 1, 2, 3, 4, 4, 5, 6}[changed] : t < 2 ? 0 : t < 4.5f ? 1 : t < 7 ? 2 : t < 9 ? 3 : t < 11.5f ? 4 : t < 13 ? 5 : 6;
+		String[] names = {"Standing", "Walking", "Running", "Hitting", "Jumping", "Getting hit", "Away for a while"};
+		figure.motions = true;
 		figure.walk = part == 1 ? 0.30f : part == 2 ? 0.95f : 0;
-		figure.hit = part == 3 ? Math.min(1, (t - 7.5f) % 0.8f / 0.45f) % 1 : 0;
+		figure.hit = part == 3 ? Math.min(1, u.time % 0.8f / 0.45f) % 1 : 0;
+		figure.air = part == 4 && u.time % 1.4f < 0.85f;
+		figure.hurt = part == 5 && u.time % 1.1f < 0.3f;
+		figure.away = part == 6;
 		figure.turn = 35;
 		u.rect(x, y + 4, w, 190, Theme.R, Theme.wash(0x0E));
 		u.text(dev.fgf.ui.SdfFont.TEXT, dev.fgf.core.T.t("Preview") + ": " + dev.fgf.core.T.t(names[part]), x + 10, y + 12, 9, Theme.MUTED);

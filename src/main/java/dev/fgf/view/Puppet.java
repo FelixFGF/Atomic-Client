@@ -16,7 +16,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 
 /** A doll that exists only in this client. It takes hits but never fights back, and clicks on it stay on this PC. */
 public final class Puppet extends Module {
-	private static final int ID = -7_734_211;
+	public static final int ID = -7_734_211;
 	private final Setting.Bool look = bool("look", "Looks at me", true), sneak = bool("sneak", "Sneaks", false), name = bool("name", "Name above the head", true);
 	private final Setting.Num knock = num("power", "Knockback (0 = stands still)", 25, 0, 150, 5, "%");
 	private ClientMannequin doll;

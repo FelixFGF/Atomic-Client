@@ -55,6 +55,11 @@ public final class Relay extends Module implements WebSocket.Listener {
 	public static Relay module;
 
 	/** Tells a friend that you are on the way to them: "join" or "watch". Older versions ignore it. */
+	/** A shared picture for the Atomic players on the same server. */
+	static void picture(String link) {
+		if (module != null) module.send("PIC", link);
+	}
+
 	public static void came(java.util.UUID friend, String how) {
 		if (module != null) module.send("NOTE", friend, "came", how);
 	}
@@ -623,6 +628,7 @@ public final class Relay extends Module implements WebSocket.Listener {
 				add(UUID.fromString(a[1]), a[2]);
 				Toasts.good(a[2] + " " + T.t("is now your friend"));
 			}
+			case "PIC" -> Shots.receive(a[2], a[3]);
 			case "INVITED" -> {
 				UUID from = UUID.fromString(a[1]);
 				ask(new Request("server", from, a[2], a[3]));

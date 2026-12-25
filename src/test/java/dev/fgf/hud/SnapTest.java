@@ -14,7 +14,10 @@ class SnapTest {
 		// a part anchored in the middle stays centred when its text grows
 		double v = Snap.share(430, 960, 100, 0.5f);
 		assertEquals(410, Snap.place(v, 960, 140, 0.5f), 0.01f);
-		// nothing ever leaves the screen
+		// left alone, a part keeps the edge it is near when its text grows or shrinks
+		assertEquals(150, Snap.place(Snap.share(150, 960, 100, -1), 960, 160, -1), 0.01f);
+		assertEquals(900, Snap.place(Snap.share(800, 960, 100, -1), 960, 160, -1) + 160, 0.01f);
+				// nothing ever leaves the screen
 		assertEquals(840, Snap.place(1, 960, 120, 0), 0.01f);
 	}
 

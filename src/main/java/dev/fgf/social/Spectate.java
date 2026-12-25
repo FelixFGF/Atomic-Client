@@ -8,7 +8,6 @@ import dev.fgf.core.T;
 import dev.fgf.menu.Servers;
 import dev.fgf.ui.Toasts;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
 
@@ -80,25 +79,18 @@ public final class Spectate {
 		return f.name().matches("\\w{1,16}") && Bigs.big(f.server());
 	}
 
-	/** The question before anything is sent. */
-	public static void ask(Relay.Friend f) {
-		var mc = Minecraft.getInstance();
-		var back = mc.screen;
-		List<String> list = recipe(f.server());
-		var shown = new StringBuilder();
-		for (String c : list) shown.append('\n').append(command(c, f.name()));
-		mc.setScreen(new ConfirmScreen(yes -> {
-			mc.setScreen(back);
-			if (yes) start(f, list);
-		}, Component.literal(T.t("Watch") + " " + f.name() + "?"),
-				Component.literal(T.t("Joins") + " " + f.server() + ". " + T.t("Then these commands are sent once, nothing else:") + shown + "\n" + T.t("Whether you may watch is up to the server.")),
-				Component.literal(T.t("Spectate")), Component.literal(T.t("Cancel"))));
+	/** One click: join and watch. The loading picture stays until the commands are out, so it feels like one jump. */
+	public static void start(Relay.Friend f) {
+		job = new Job(Config.host(f.server()), f.name(), f.id(), recipe(f.server()));
+		since = 0;
+		Servers.join(new net.minecraft.client.gui.screens.TitleScreen(), new ServerData(T.t("Spectating") + " " + f.name(), f.server(), ServerData.Type.OTHER));
 	}
 
-	private static void start(Relay.Friend f, List<String> list) {
-		job = new Job(Config.host(f.server()), f.name(), f.id(), list);
-		since = 0;
-		Servers.join(new net.minecraft.client.gui.screens.TitleScreen(), new ServerData(f.server(), f.server(), ServerData.Type.OTHER));
+	/** Hides the arrival behind the loading picture. Drawn with the HUD. True while it does. */
+	public static boolean cover(net.minecraft.client.gui.GuiGraphics g) {
+		if (job == null) return false;
+		dev.fgf.menu.Loading.draw(g, Component.literal(T.t("Spectating") + " " + job.name), -1);
+		return true;
 	}
 
 	/** Every tick: waits for the world and for the friend to show in the player list, then types. */
@@ -116,13 +108,13 @@ public final class Spectate {
 			return;
 		}
 		int ticks = ++since;
-		if (ticks < 100) return; // a server has its own welcome first
+		if (ticks < 20) return; // a moment, or the server is not listening yet
 		// on a big network the friend is often in another lobby and not in the list: after a while the command goes out anyway, the server answers
-		if (ticks < 200 && mc.getConnection().getPlayerInfo(job.name) == null) return;
+		if (ticks < 80 && job.first == 0 && mc.getConnection().getPlayerInfo(job.name) == null) return;
 		if (job.first == 0) job.first = ticks;
 		int step = (ticks - job.first) / 40, left = (ticks - job.first) % 40;
 		if (left != 0) return;
-		if (step >= job.commands.size()) {
+		if (step >= job.commands.size()) { // one step later: the server has moved the player, the picture may open
 			Toasts.info(T.t("Sent") + ": " + String.join("  ", job.commands.stream().map(c -> command(c, job.name)).toList()));
 			job = null;
 			return;

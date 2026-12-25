@@ -66,12 +66,10 @@ public final class Emotes extends Module {
 		return CHOICE;
 	}
 
-	/** Puts one emote where another one is, in the list and on the wheel. */
-	static void move(Emote what, Emote to) {
+	/** Two emotes change places, in the list and on the wheel. All other places stay. */
+	static void swap(Emote a, Emote b) {
 		var list = new ArrayList<>(choice());
-		int at = list.indexOf(to);
-		list.remove(what);
-		list.add(at, what);
+		java.util.Collections.swap(list, list.indexOf(a), list.indexOf(b));
 		var order = dev.fgf.core.Config.list("emote_order");
 		while (!order.isEmpty()) order.remove(0);
 		list.forEach(e -> order.add(e.id));

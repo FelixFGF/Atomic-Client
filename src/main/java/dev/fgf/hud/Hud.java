@@ -29,6 +29,8 @@ public final class Hud {
 
 	public static void init() {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, FgfClient.id("hud"), Hud::render);
+		// over everything, also the chat: on the way to a friend nothing of the arrival is to be seen
+		HudElementRegistry.addLast(FgfClient.id("spectate_cover"), (g, t) -> dev.fgf.social.Spectate.cover(g));
 	}
 
 	public static List<HudModule> parts() {

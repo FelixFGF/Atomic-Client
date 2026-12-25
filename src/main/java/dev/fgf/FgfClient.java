@@ -83,6 +83,9 @@ public final class FgfClient implements ClientModInitializer {
 		Modules.add(new Awards());
 		Modules.add(new Items());
 		View.register();
+		dev.fgf.view.Bow.register();
+		dev.fgf.look.Arrows.register();
+		dev.fgf.view.ShieldBar.register();
 		Modules.add(new dev.fgf.menu.PauseMenu.Style());
 		dev.fgf.view.Extras.register();
 		Modules.add(new dev.fgf.view.Puppet());
@@ -134,6 +137,7 @@ public final class FgfClient implements ClientModInitializer {
 		OverlayScreen.page(Category.MUSIC, new MusicPages.Saved());
 		OverlayScreen.page(Category.SOCIAL, new dev.fgf.social.SocialPages());
 		dev.fgf.render.Warm.register();
+		dev.fgf.social.Shots.register();
 		OverlayScreen.page(Category.SOCIAL, new dev.fgf.social.HostPage());
 		OverlayScreen.page(Category.SOCIAL, new dev.fgf.social.SharePage());
 		OverlayScreen.page(Category.AI, new dev.fgf.agent.AgentPage());

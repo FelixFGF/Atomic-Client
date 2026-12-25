@@ -155,6 +155,7 @@ public final class Bars {
 			int back = strength.i() * 255 / 100 << 24 | 0x101218;
 			if (look.v == 3) d.glass(x, y, w, h, r, back);
 			else d.rect(x, y, w, h, r, back);
+			Fx.draw(d, Fx.On.BARS, x, y, w, h, r);
 			f = Mth.clamp(f, 0, 1);
 			int main = Theme.mix(c, 0xFFFFFFFF, 0.35f * alarm);
 			if (look.v == 2) {

@@ -194,11 +194,16 @@ public final class Ui extends Draw {
 
 	private final java.util.Set<Integer> hoverNow = new java.util.HashSet<>(), hoverBefore = new java.util.HashSet<>();
 
+	private static final float[] PITCHES = {0.94f, 0.99f, 1.05f, 1.11f, 1.17f};
+	private static int lastPitch;
+
 	private static void hoverSound() {
 		long now = System.currentTimeMillis();
 		if (!sounds || hoverTone == 0 || now - lastHover < 45) return;
 		lastHover = now;
-		tone(hoverTone, 1.05f, toneVolume * 0.45f);
+		// five pitches, never the same twice in a row, so moving over a menu does not get tiring
+		lastPitch = (lastPitch + 1 + java.util.concurrent.ThreadLocalRandom.current().nextInt(PITCHES.length - 1)) % PITCHES.length;
+		tone(hoverTone, PITCHES[lastPitch], toneVolume * 0.45f);
 	}
 
 	public void click() {

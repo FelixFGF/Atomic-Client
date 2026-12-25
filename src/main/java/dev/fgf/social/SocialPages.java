@@ -192,7 +192,7 @@ public final class SocialPages implements Page {
 		}
 		if (watch) {
 			bx -= 70;
-			if (u.button("friend-watch" + f.id(), T.t("Spectate"), bx, fy + 7, 66, 20, false)) Spectate.ask(f);
+			if (u.button("friend-watch" + f.id(), T.t("Spectate"), bx, fy + 7, 66, 20, false)) Spectate.start(f);
 		}
 		bx -= 56;
 		if (u.button("friend-chat" + f.id(), T.t("Chat"), bx, fy + 7, 52, 20, false)) Chats.open = f.id();

@@ -574,6 +574,7 @@ public final class Gallery implements Page {
 			if (mc.level == null) return;
 			mc.gui.getChat().addMessage(net.minecraft.network.chat.Component.literal(T.t("Picture shared") + "  ")
 					.append(net.minecraft.network.chat.Component.literal("[" + T.t("Copy link") + "] ").withStyle(s -> s.withColor(0x6FE08A).withClickEvent(new net.minecraft.network.chat.ClickEvent.CopyToClipboard(link))))
+					.append(net.minecraft.network.chat.Component.literal("[" + T.t("Send to chat") + "] ").withStyle(s -> s.withColor(0x62E0FF).withClickEvent(dev.fgf.social.Shots.sendClick(link))))
 					.append(net.minecraft.network.chat.Component.literal("[" + T.t("Open link") + "]").withStyle(s -> s.withColor(0xA294FF).withClickEvent(new net.minecraft.network.chat.ClickEvent.OpenUrl(java.net.URI.create(link))))));
 		});
 		Toasts.good(T.t("Link copied. The picture is deleted after 2 days."));

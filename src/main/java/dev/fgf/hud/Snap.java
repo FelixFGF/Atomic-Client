@@ -10,18 +10,21 @@ final class Snap {
 	}
 
 	/**
-	 * Left or top edge on the screen. anchor 0 = automatic: the share applies to the free space, so parts at an edge stay there.
-	 * Otherwise the share names the screen point that the start, middle or end of the part (fraction 0, 0.5, 1) stays on.
+	 * Where a part of this size starts. The share is the place on the screen of the point that stays put: in the left third the left
+	 * edge, in the right third the right edge, between them the middle. So a part does not wander when its text gets longer or
+	 * shorter. A fraction of 0..1 names that point instead (the anchor chosen by the player).
 	 */
 	static float place(double share, float screen, float size, float fraction) {
-		float at = fraction < 0 ? (float) share * (screen - size) : (float) share * screen - fraction * size;
+		float f = fraction < 0 ? share < 0.34 ? 0 : share > 0.66 ? 1 : 0.5f : fraction;
+		float at = (float) share * screen - f * size;
 		return Math.clamp(at, Math.min(0, screen - size), Math.max(0, screen - size));
 	}
 
 	/** The share that puts the part at this place. The reverse of place(). */
 	static double share(float at, float screen, float size, float fraction) {
-		double v = fraction < 0 ? at / Math.max(1, screen - size) : (at + fraction * size) / Math.max(1, screen);
-		return Math.clamp(v, 0, 1);
+		float middle = (at + size / 2) / Math.max(1, screen);
+		float f = fraction < 0 ? middle < 0.34f ? 0 : middle > 0.66f ? 1 : 0.5f : fraction;
+		return Math.clamp((at + f * size) / (double) Math.max(1, screen), 0, 1);
 	}
 
 	/**

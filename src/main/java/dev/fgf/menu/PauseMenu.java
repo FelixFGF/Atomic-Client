@@ -419,6 +419,11 @@ public final class PauseMenu extends FgfScreen {
 		ui.gradH(-1, -1, vw * 0.6f, vh + 2, 0, Theme.alpha(0xFF0A0B10, dark * 0.9f), 0x000A0B10);
 		float out = age > 0.6f ? 1 - a : 0, fromTop = Anim.enabled ? 70 * (1 - Anim.outBack(Anim.clamp01(age / 0.45f))) + 70 * out : 0;
 		Icons.logo(ui, 57, 33 - fromTop, 34, Theme.logo, Theme.TEXT);
+		var sign = dev.fgf.hud.Watermark.module;
+		if (sign != null && sign.on() && sign.pause.v) { // bottom left, under the buttons
+			Icons.logo(ui, 18, vh - 18, 12, Theme.logo, Theme.TEXT);
+			ui.text(SdfFont.WIDE, "Atomic Client", 28, vh - 17, 9, 0xD0FFFFFF);
+		}
 		boolean local = minecraft.isLocalServer();
 		var server = minecraft.getCurrentServer();
 		String where = local && minecraft.getSingleplayerServer() != null ? minecraft.getSingleplayerServer().getWorldData().getLevelName() : server != null ? server.name : T.t("Multiplayer");

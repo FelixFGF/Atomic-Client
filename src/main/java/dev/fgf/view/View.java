@@ -1,6 +1,7 @@
 package dev.fgf.view;
 
 import dev.fgf.FgfClient;
+import dev.fgf.core.Config;
 import dev.fgf.core.Category;
 import dev.fgf.core.Module;
 import dev.fgf.core.Modules;
@@ -167,31 +168,30 @@ public final class View {
 	}
 
 	public static final class Fullbright extends Module {
-		private final Setting.Num level = num("level", "Brightness", 100, 0, 100, 5, "%");
-		private double before = -1;
+		private final Setting.Num level = num("level", "Brightness", 100, 30, 100, 5, "%");
 
 		Fullbright() {
-			super("fullbright", "Fullbright", Category.GENERAL, Cost.NONE, Risk.INFO, false, "Lights up caves and the night as bright as the day, the way the night vision potion does, and sets the brightness slider of the game, which it sets back afterwards. Looks only, no effect on mobs or spawning.");
+			super("fullbright", "Fullbright", Category.GENERAL, Cost.NONE, Risk.INFO, false, "Lights up caves and the night as bright as the day, whatever the time and place. Looks only, no effect on mobs or spawning.");
 		}
 
-		/** The brightness of the light map, the same value the night vision potion sets: this is what lights up caves and the night, the gamma slider alone does not. */
-		public static float light(float vanilla) {
-			return fullbright != null && fullbright.on() ? Math.max(vanilla, fullbright.level.f() / 100) : vanilla;
+		/** 0 while off. The darkness of the warden stays: it is part of the fight, not of the lighting. */
+		public static float strength() {
+			var p = Minecraft.getInstance().player;
+			if (fullbright == null || !fullbright.on() || p != null && p.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)) return 0;
+			return fullbright.level.f() / 100;
 		}
 
-		@Override
-		public void tick() {
-			var gamma = Minecraft.getInstance().options.gamma();
-			if (before < 0) before = gamma.get();
-			if (Math.abs(gamma.get() - level.v / 100) > 0.001) gamma.set(level.v / 100);
-		}
-
+		/**
+		 * Versions up to 0.1.9 also pushed the game's brightness slider to 100 and could leave it there, so switching off changed
+		 * nothing to see. Now only the light map is touched; a slider still stuck at 100 is put back once.
+		 */
 		@Override
 		protected void onToggle(boolean on) {
-			if (!on && before >= 0) {
-				Minecraft.getInstance().options.gamma().set(before);
-				before = -1;
-			}
+			var mc = Minecraft.getInstance();
+			if (on || mc.options == null || Config.global.has("gamma_freed") || mc.options.gamma().get() < 0.99) return;
+			Config.global.addProperty("gamma_freed", true);
+			mc.options.gamma().set(0.5);
+			mc.options.save();
 		}
 	}
 

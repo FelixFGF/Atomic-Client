@@ -29,6 +29,8 @@ public final class Figure {
 	public PlayerSkin look;
 	/** For previews of motions: speed on the ground and place in a hit, 0..1. */
 	public float walk, hit;
+	/** For the same previews: in the air, just hit, long away. */
+	public boolean motions, air, hurt, away;
 	/** Diamond armor on, for the preview of "Hide armor". */
 	public boolean armor;
 
@@ -62,10 +64,14 @@ public final class Figure {
 		s.walkAnimationPos = t * (walk > 0 ? 8 + 8 * walk : 2.2f);
 		s.walkAnimationSpeed = walk > 0 ? Math.min(1, walk + 0.2f) : 0.35f * fly;
 		s.attackTime = hit;
+		s.hasRedOverlay = hurt;
+		if (away) s.yRot = s.xRot = 0;
 		Outfit o = wear != null ? wear : Wear.own;
 		if (o != null) {
 			Outfit.Worn worn = new Outfit.Worn(o);
-			worn.ground = fly < 0.05f;
+			worn.ground = fly < 0.05f && !air;
+			worn.preview = motions;
+			worn.away = away;
 			worn.hover = hover;
 			worn.speed = walk;
 			if (o.cape > 0) s.showCape = false;

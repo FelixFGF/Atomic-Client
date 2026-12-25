@@ -64,10 +64,15 @@ public final class Lens {
 	}
 
 	public static final class GlassHand extends Module {
-		public final Setting.Choice kind = choice("kind", "Material", 0, "Clear glass", "Fog", "Star cloud", "Energy", "Frosted glass");
+		public final Setting.Choice kind = choice("kind", "Material", 0, "Clear glass", "Fog", "Star cloud", "Energy", "Frosted glass",
+				"Galaxy", "Liquid chrome", "Deep water", "Cut crystal", "Lightning", "Hologram", "Aurora");
 		private final Setting.Num solid = num("solid", "How solid", 20, 0, 90, 5, "%"), bend = num("bend", "Bending", 100, 0, 200, 10, "%"), light = num("light", "Brightness", 100, 40, 180, 5, "%"),
-				fog = num("fog", "Effect inside", 80, 0, 100, 5, "%"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x"), rim = num("rim", "Edge width", 1, 0.3, 3, 0.1, "x"), glow = num("glow", "Glow around it", 35, 0, 100, 5, "%");
+				fog = num("fog", "Effect inside", 80, 0, 100, 5, "%"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x"), rim = num("rim", "Edge width", 1, 0.3, 3, 0.1, "x"), glow = num("glow", "Glow around it", 55, 0, 100, 5, "%");
 		private final Setting.Color a = color("a", "Colour below", 0xFF6E5BFF), b = color("b", "Colour above", 0xFF62E0FF);
+		private final Setting.Num pattern = num("pattern", "Pattern size", 100, 40, 250, 10, "%"), line = num("line", "Outline", 70, 0, 100, 5, "%"), thick = num("thick", "Outline width", 2, 0.5, 6, 0.5, "x"),
+				flames = num("flames", "Flames", 0, 0, 100, 5, "%"), sparks = num("sparks", "Sparks", 35, 0, 100, 5, "%"), sweep = num("sweep", "Light sweep", 50, 0, 100, 5, "%"),
+				scan = num("scan", "Scan lines", 0, 0, 100, 5, "%"), rainbow = num("rainbow", "Rainbow colours", 0, 0, 100, 5, "%");
+		private final Setting.Color edge = color("edge", "Outline colour", 0xFFFFFFFF);
 		private boolean taken;
 
 		GlassHand() {
@@ -94,7 +99,10 @@ public final class Lens {
 			var main = Minecraft.getInstance().getMainRenderTarget();
 			SCENE.clock.set(Scene.time(), solid.f() / 100, bend.f() / 100, light.f() / 100);
 			SCENE.sun.set(kind.v, fog.f() / 100, speed.f(), rim.f());
-			SCENE.moon.set(glow.f() / 100, 0, 0, 0);
+			SCENE.moon.set(glow.f() / 100, line.f() / 100, thick.f(), flames.f() / 100);
+			SCENE.show.set(sparks.f() / 100, rainbow.f() / 100, scan.f() / 100, sweep.f() / 100);
+			SCENE.music.set(100 / pattern.f(), 0, 0, 0);
+			Scene.argb(SCENE.c, edge.v);
 			Scene.argb(SCENE.a, a.v);
 			Scene.argb(SCENE.b, b.v);
 			SCENE.view.set((float) main.width / main.height, 1, 0, 1);

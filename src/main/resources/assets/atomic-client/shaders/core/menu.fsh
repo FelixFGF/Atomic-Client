@@ -19,7 +19,7 @@ vec3 turn(vec3 d, float yaw, float pitch) {
 }
 float ridge(float x, float seed, float rough) {
     float s = 0.0, a = 0.5;
-    for (int i = 0; i < 5; i++) { s += a * abs(noise2(vec2(x, seed + float(i) * 7.0)) * 2.0 - 1.0); x *= 2.1; a *= rough; }
+    for (int i = 0; i < 5; i++) { s += a * abs(fgfNoise2(vec2(x, seed + float(i) * 7.0)) * 2.0 - 1.0); x *= 2.1; a *= rough; }
     return s;
 }
 // falling particles: flakes and petals in depth layers, w = coverage
@@ -107,7 +107,7 @@ vec3 paint(vec3 d, float t) {
     vec3 c = mix(vec3(0.30, 0.030, 0.035), vec3(0.030, 0.006, 0.014), smoothstep(-0.05, 0.6, up));
     c += vec3(0.62, 0.10, 0.07) * pow(smoothstep(0.35, 0.95, n), 2.0) * 0.8 * smoothstep(-0.02, 0.3, up);
     c += vec3(1.0, 0.42, 0.34) * flash * pow(n, 2.0) * 0.9;
-    float bx = (hash1(slot + 3.0) - 0.5) * 1.7, path = bx + (noise2(vec2(up * 9.0, slot)) - 0.5) * 0.35 + (noise2(vec2(up * 34.0, slot + 4.0)) - 0.5) * 0.07;
+    float bx = (hash1(slot + 3.0) - 0.5) * 1.7, path = bx + (fgfNoise2(vec2(up * 9.0, slot)) - 0.5) * 0.35 + (fgfNoise2(vec2(up * 34.0, slot + 4.0)) - 0.5) * 0.07;
     float bolt = 0.0022 / (abs(az - path) + 0.0022) * step(0.0, up) * smoothstep(0.75, 0.35, up);
     c += vec3(1.0, 0.72, 0.66) * bolt * flash * 1.6;
     for (int i = 0; i < 3; i++) {
@@ -115,18 +115,18 @@ vec3 paint(vec3 d, float t) {
         vec3 rock = mix(vec3(0.17, 0.028, 0.036), vec3(0.012, 0.006, 0.010), fi / 2.0) * (1.0 + flash * 1.2);
         c = mix(c, rock + vec3(0.40, 0.07, 0.05) * exp(-(h - up) * 26.0) * (0.35 - fi * 0.12), smoothstep(0.002, -0.002, up - h));
     }
-    float rain = smoothstep(0.93, 1.0, noise2(vec2(uv.x * 90.0 + uv.y * 14.0, uv.y * 3.0 + t * 9.0)));
+    float rain = smoothstep(0.93, 1.0, fgfNoise2(vec2(uv.x * 90.0 + uv.y * 14.0, uv.y * 3.0 + t * 9.0)));
     return c + vec3(0.7, 0.35, 0.35) * rain * 0.10;
 }
 #elif SCENE == 2 // cherry grove: rendered in 3D, the water moves and petals fall
 vec3 paint(vec3 d, float t) {
     vec2 at = framed(0.0);
     float deep = max(at.y - 0.575, 0.0); // the lake starts here, measured from the top of the picture
-    at.x += sin(at.y * 420.0 - t * 2.1 + noise2(at * 24.0 + t * 0.2) * 5.0) * 0.0022 * min(deep * 6.0, 1.0);
-    at.y += (noise2(vec2(at.x * 60.0, at.y * 190.0 - t * 0.9)) - 0.5) * 0.006 * min(deep * 6.0, 1.0);
+    at.x += sin(at.y * 420.0 - t * 2.1 + fgfNoise2(at * 24.0 + t * 0.2) * 5.0) * 0.0022 * min(deep * 6.0, 1.0);
+    at.y += (fgfNoise2(vec2(at.x * 60.0, at.y * 190.0 - t * 0.9)) - 0.5) * 0.006 * min(deep * 6.0, 1.0);
     vec3 c = texture(Frame, at).rgb;
     c += vec3(1.0, 0.72, 0.56) * exp(-length((at - vec2(0.685, 0.37)) * vec2(1.78, 1.0)) * 9.0) * (0.14 + 0.05 * sin(t * 0.8) + 0.10 * Music.x);
-    c += vec3(1.0, 0.82, 0.70) * pow(noise2(vec2(at.x * 500.0, at.y * 700.0 - t * 1.5)), 11.0) * min(deep * 8.0, 1.0) * exp(-abs(at.x - 0.70) * 9.0) * 1.6;
+    c += vec3(1.0, 0.82, 0.70) * pow(fgfNoise2(vec2(at.x * 500.0, at.y * 700.0 - t * 1.5)), 11.0) * min(deep * 8.0, 1.0) * exp(-abs(at.x - 0.70) * 9.0) * 1.6;
     vec4 far = falling(uv * 1.7 + 2.0, t, 0.045, 0.22, 1.0), p = falling(uv, t, 0.075, 0.28, 1.0);
     c = mix(c, vec3(0.98, 0.70, 0.82), far.a * 0.55);
     return mix(c, mix(vec3(0.96, 0.52, 0.70), vec3(1.0, 0.90, 0.93), p.x), p.a * 0.92);
@@ -143,7 +143,7 @@ vec3 paint(vec3 d, float t) {
     for (int i = 0; i < 2; i++) { // the disc in front, and its far side lifted over the hole
         vec2 q = i == 0 ? vec2(p.x, p.y / 0.17) : vec2(p.x, (abs(p.y) - 0.50 * exp(-p.x * p.x * 1.3)) / 0.24);
         float e = length(i == 0 ? q : vec2(q.x * 0.98, q.y * 0.9)), a = atan(q.y, q.x), band = smoothstep(0.72, 0.95, e) * smoothstep(2.5, 1.15, e);
-        float n = noise2(vec2(e * 9.0, a * 2.0 + t * 1.5 / max(e, 0.5))) * 0.6 + noise2(vec2(e * 26.0, a * 5.0 + t * 2.2 / max(e, 0.5))) * 0.4;
+        float n = fgfNoise2(vec2(e * 9.0, a * 2.0 + t * 1.5 / max(e, 0.5))) * 0.6 + fgfNoise2(vec2(e * 26.0, a * 5.0 + t * 2.2 / max(e, 0.5))) * 0.4;
         float doppler = 1.0 + 0.75 * -p.x / max(e, 0.4);
         vec3 hot = mix(vec3(1.0, 0.32, 0.10), vec3(1.0, 0.92, 0.78), smoothstep(2.0, 0.85, e));
         float front = i == 0 ? step(p.y, 0.0) + step(0.56, r) * step(0.0, p.y) : 0.55;
@@ -158,8 +158,8 @@ vec3 sky(vec3 d, float t) {
     for (int i = 0; i < 18; i++) {
         float k = float(i) / 17.0, h = 0.5 + k * 0.8;
         vec2 p = d.xz * h / (up + 0.13);
-        float w = noise2(p * 0.5 + vec2(t * 0.05, t * 0.02)) * 3.2, cur = noise2(vec2(p.x * 1.0 + w, p.y * 0.45 - t * 0.08));
-        float v = pow(1.0 - abs(cur * 2.0 - 1.0), 10.0) * (0.6 + 0.4 * noise2(p * 8.0 + t * 0.5));
+        float w = fgfNoise2(p * 0.5 + vec2(t * 0.05, t * 0.02)) * 3.2, cur = fgfNoise2(vec2(p.x * 1.0 + w, p.y * 0.45 - t * 0.08));
+        float v = pow(1.0 - abs(cur * 2.0 - 1.0), 10.0) * (0.6 + 0.4 * fgfNoise2(p * 8.0 + t * 0.5));
         c += mix(vec3(0.10, 1.0, 0.52), vec3(0.42, 0.24, 0.95), k) * v * (1.0 - k * 0.7) * 0.17 * smoothstep(0.02, 0.25, up);
     }
     return c;
@@ -170,7 +170,7 @@ vec3 paint(vec3 d, float t) {
     vec3 q = d;
     if (water) {
         float z = 0.3 / (sea - d.y + 0.01);
-        q.y = sea + (sea - d.y) + abs(noise2(vec2(d.x * z * 2.0, z * 2.0 + t * 0.2)) - 0.5) * 0.05;
+        q.y = sea + (sea - d.y) + abs(fgfNoise2(vec2(d.x * z * 2.0, z * 2.0 + t * 0.2)) - 0.5) * 0.05;
     }
     float up = q.y - sea;
     vec3 c = sky(normalize(vec3(q.x, max(up, 0.0), q.z)), t);
@@ -183,7 +183,7 @@ vec3 paint(vec3 d, float t) {
     if (water) {
         c = c * vec3(0.62, 0.76, 0.86) + vec3(0.02, 0.05, 0.07);
         vec2 g = vec2(d.x, 1.0) * 0.3 / (sea - d.y + 0.01);
-        float crack = abs(noise2(g * 1.7) - 0.5) + abs(noise2(g * 5.0) - 0.5) * 0.3;
+        float crack = abs(fgfNoise2(g * 1.7) - 0.5) + abs(fgfNoise2(g * 5.0) - 0.5) * 0.3;
         c += vec3(0.40, 0.65, 0.72) * smoothstep(0.035, 0.0, crack) * 0.22 * smoothstep(9.0, 2.0, g.y);
     }
     return c;
@@ -239,7 +239,7 @@ vec3 paint(vec3 d, float t) {
     if (d.y > 0.0) return night(d, t);
     float far = 1.0 / max(-d.y, 0.004);
     vec2 w = vec2(d.x, -d.z) * far;
-    float wave = (noise2(w * vec2(1.2, 5.0) + vec2(0.0, t * 0.8)) - 0.5) * 0.06 + (noise2(w * vec2(3.0, 13.0) - t * 0.6) - 0.5) * 0.03;
+    float wave = (fgfNoise2(w * vec2(1.2, 5.0) + vec2(0.0, t * 0.8)) - 0.5) * 0.06 + (fgfNoise2(w * vec2(3.0, 13.0) - t * 0.6) - 0.5) * 0.03;
     vec3 r = normalize(vec3(d.x + wave * 0.35, -d.y + abs(wave) * 0.7, d.z));
     vec3 c = night(r, t) * mix(0.50, 0.85, exp(d.y * 6.0)) + vec3(0.010, 0.012, 0.030);
     return c;
@@ -250,10 +250,10 @@ vec3 paint(vec3 d, float t) {
     vec3 c = texture(Frame, at).rgb;
     // every small warm or coloured light flickers on its own
     float lamp = smoothstep(0.72, 0.95, max(c.r, max(c.g, c.b))) * step(0.10, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)));
-    float own = noise2(at * vec2(55.0, 31.0)); // smooth, so a window never flickers in squares
+    float own = fgfNoise2(at * vec2(55.0, 31.0)); // smooth, so a window never flickers in squares
     c *= 1.0 + lamp * (0.22 * sin(t * (1.4 + own * 2.6) + own * 40.0) + 0.30 * Music.x);
     float sky = smoothstep(0.34, 0.12, at.y);
-    c += vec3(0.8, 0.86, 1.0) * pow(noise2(at * vec2(900.0, 520.0)), 16.0) * sky * max(0.0, sin(t * 2.3 + own * 60.0)) * 3.0;
+    c += vec3(0.8, 0.86, 1.0) * pow(fgfNoise2(at * vec2(900.0, 520.0)), 16.0) * sky * max(0.0, sin(t * 2.3 + own * 60.0)) * 3.0;
     c += vec3(1.0, 0.72, 0.30) * exp(-length((at - vec2(0.55, 0.15)) * vec2(1.78, 1.0)) * 14.0) * (0.16 + 0.07 * sin(t * 1.6) + 0.12 * Music.x);
     vec4 far = falling(uv * 2.4 + 4.0, t, 0.040, 0.16, 0.25), mid = falling(uv * 1.3 + 9.0, t, 0.040, 0.22, 0.25), near = falling(uv * 0.55, t, 0.035, 0.30, 0.35);
     c = mix(c, vec3(0.72, 0.80, 0.95), far.a * 0.45);

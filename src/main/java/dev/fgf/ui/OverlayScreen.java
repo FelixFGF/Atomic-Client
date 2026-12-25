@@ -56,6 +56,7 @@ public final class OverlayScreen extends FgfScreen {
 
 	@Override
 	public void removed() {
+		if (live) live(false);
 		closed = System.nanoTime();
 		lastSearch = search.toString();
 		chosen = false;
@@ -148,9 +149,51 @@ public final class OverlayScreen extends FgfScreen {
 		slide.snap(1);
 	}
 
+	/** Only the settings of one module stay, the game behind them shows every change as it is made. */
+	private boolean live, swing;
+	private net.minecraft.client.CameraType camera;
+	private long swung;
+
+	private void live(boolean on) {
+		live = on;
+		if (on) {
+			camera = minecraft.options.getCameraType();
+			swing = true;
+		} else if (camera != null) {
+			minecraft.options.setCameraType(camera);
+			camera = null;
+		}
+	}
+
+	/** Only for the tests. */
+	public static void liveForTest(Screen s) {
+		((OverlayScreen) s).live(true);
+	}
+
+	private void drawLive() {
+		float w = Math.min(290, vw * 0.4f), h = vh - 20, x = 10, y = 10;
+		ui.glass(x, y, w, h, Theme.R_LARGE, Theme.alpha(Theme.WINDOW, Theme.solid));
+		if (ui.button("live-back", T.t("Back"), x + 8, y + 8, 60, 20, false)) live(false);
+		if (ui.button("live-view", T.t("Camera"), x + 74, y + 8, 70, 20, false)) minecraft.options.setCameraType(minecraft.options.getCameraType().cycle());
+		if (ui.button("live-swing", T.t("Keep swinging"), x + 150, y + 8, w - 158, 20, swing)) swing = !swing;
+		var p = minecraft.player;
+		// only the picture: nothing is sent to the server
+		if (swing && p != null && System.currentTimeMillis() - swung > 900) {
+			swung = System.currentTimeMillis();
+			p.swingingArm = net.minecraft.world.InteractionHand.MAIN_HAND;
+			p.swingTime = -1;
+			p.swinging = true;
+		}
+		if (selected != null) inspector(selected, x, y + 34, w, h - 34);
+	}
+
 	@Override
 	protected void draw(float in) {
 		ui.alpha = Anim.clamp01(in);
+		if (live && minecraft.level != null && selected != null) {
+			drawLive();
+			return;
+		}
 		ui.rect(-2, -2, vw + 4, vh + 4, 0, 0x70060B0E);
 		boolean season = Season.on();
 		float s = 0.94f + 0.06f * in, w = Math.min(vw - 40, 880), h = vh - (season ? 62 : 48), x = (vw - w) / 2, y = (vh - h) / 2 + (season ? 4 : 0);
@@ -401,7 +444,9 @@ public final class OverlayScreen extends FgfScreen {
 
 	private void inspector(Module m, float x, float y, float w, float h) {
 		ui.rect(x, y, w, h, Theme.R, Theme.alpha(Theme.SIDE, 0.55f));
-		if (m instanceof dev.fgf.hud.HudModule part && !Preview.known(m.id)) { // shows what it is while it is changed
+		if (live) {
+			// the game behind is the preview
+		} else if (m instanceof dev.fgf.hud.HudModule part && !Preview.known(m.id)) { // shows what it is while it is changed
 			float ph = Math.min(96, h * 0.26f);
 			ui.rect(x + 10, y + 10, w - 20, ph, Theme.R, Theme.wash(0x12));
 			dev.fgf.hud.Hud.preview(ui, part, x + 18, y + 16, w - 36, ph - 12, true);
@@ -420,6 +465,10 @@ public final class OverlayScreen extends FgfScreen {
 		if (!m.settings.isEmpty() && ui.iconButton("reset", "undo", x + w - 63, py, 18, T.t("Reset to defaults"), false)) m.settings.forEach(Setting::reset);
 		py += 22;
 		py += ui.wrap(SdfFont.TEXT, T.t(m.desc), px, py, 8.8f, pw, 12.5f, Theme.MUTED) + 4;
+		if (!live && minecraft.level != null && !m.settings.isEmpty()) {
+			if (ui.button("live", T.t("Live in the game"), px, py, pw, 20, false)) live(true);
+			py += 26;
+		}
 		if (m.blocked()) py += note(px, py, pw, "shield", T.t("Blocked on this server by your rule"), Theme.BAD);
 		else if (m.risk != Module.Risk.SAFE) py += note(px, py, pw, "shield", T.t(m.risk.why), Theme.FAINT);
 		if (m.cost == Module.Cost.MEDIUM || m.cost == Module.Cost.HIGH) py += note(px, py, pw, "performance", T.t(m.cost == Module.Cost.HIGH ? "Costs many FPS" : "Costs some FPS"), Theme.WARN);

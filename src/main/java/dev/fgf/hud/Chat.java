@@ -51,6 +51,7 @@ public final class Chat extends Module implements OverlayScreen.Custom {
 	private final Setting.Bool stamps = bool("timestamps", "Time in front of messages", true);
 	private final Setting.Bool stack = bool("stack", "Count repeated messages", true);
 	private final Setting.Bool copy = bool("copy", "Right click copies a message", true);
+	private final Setting.Bool draft = bool("draft", "Keep typed text when the chat closes", true);
 	public final Setting.Bool players = bool("players", "Player list at the bottom right", true);
 	public final Setting.Num history = num("history", "Kept messages", 1000, 100, 5000, 100, "");
 	/** The size settings of the game itself, shown here because nobody finds them there. */
@@ -282,6 +283,17 @@ public final class Chat extends Module implements OverlayScreen.Custom {
 		} else repeats = 1;
 		lastText = text;
 		return uses || self.stamps.v || repeats > 1 || info != null || said != c ? out : c;
+	}
+
+	@Override
+	public void tick() {
+		keepDraft();
+	}
+
+	/** The game can keep the text itself, it is only switched off there. */
+	private void keepDraft() {
+		var option = net.minecraft.client.Minecraft.getInstance().options.saveChatDrafts();
+		if (option.get() != draft.v) option.set(draft.v);
 	}
 
 	@Override

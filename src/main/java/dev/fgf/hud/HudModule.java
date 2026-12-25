@@ -131,6 +131,7 @@ public abstract class HudModule extends Module {
 			if (kind == 1) d.rect(px, py, pw, ph, r, tint);
 			else if (kind == 2) d.glass(px, py, pw, ph, r, tint);
 			if (edge > 0) d.ring(px, py, pw, ph, r, edge, line);
+			if (kind != 0) Fx.draw(d, Fx.On.HUD, px, py, pw, ph, r);
 			paint(d, demo);
 		} finally {
 			d.alpha = before;

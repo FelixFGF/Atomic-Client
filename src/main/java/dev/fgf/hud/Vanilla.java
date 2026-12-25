@@ -109,6 +109,7 @@ public final class Vanilla {
 		DRAW.begin(g);
 		DRAW.glass(x0, y0, x1 - x0, y1 - y0, p.round.f(), Theme.glass(p.strength.i() * 255 / 100));
 		if (p.edge.v) DRAW.ring(x0, y0, x1 - x0, y1 - y0, p.round.f(), 0.8f, Theme.accent);
+		Fx.draw(DRAW, p == playerList ? Fx.On.LIST : Fx.On.BOARD, x0, y0, x1 - x0, y1 - y0, p.round.f());
 		DRAW.flush();
 	}
 
@@ -156,6 +157,7 @@ public final class Vanilla {
 			int back = Theme.glass(strength.i() * 255 / 100), mark = own.v ? color.v | 0xFF000000 : Theme.accent;
 			if (look.v == 0) d.glass(x, y, 182, 21, r, back);
 			else if (look.v == 1) for (int i = 0; i < 9; i++) d.glass(x + 1.5f + i * 20, y + 0.5f, 19, 20, r, back);
+			if (look.v < 2) Fx.draw(d, Fx.On.HOTBAR, x, y, 182, 21, r);
 			float target = p.getInventory().getSelectedSlot() * 20, at = bounce.v ? slot.to(target, dt) : target;
 			if (!bounce.v) slot.snap(target);
 			if (look.v < 2) d.rect(x + 1.5f + at, y + 0.5f, 19, 20, Math.max(0, r - 0.5f), 0x30FFFFFF);
@@ -164,7 +166,10 @@ public final class Vanilla {
 			boolean left = p.getMainArm() == HumanoidArm.RIGHT;
 			float ox = left ? x - 29 : x + 182 + 7;
 			ox += offX.f();
-			if (!off.isEmpty() && look.v < 2) d.glass(ox, y + offY.f(), 22, 21, r, back);
+			if (!off.isEmpty() && look.v < 2) {
+				d.glass(ox, y + offY.f(), 22, 21, r, back);
+				Fx.draw(d, Fx.On.HOTBAR, ox, y + offY.f(), 22, 21, r);
+			}
 			float charge = Minecraft.getInstance().player.getAttackStrengthScale(0);
 			if (charge < 1 && Minecraft.getInstance().options.attackIndicator().get() == net.minecraft.client.AttackIndicatorStatus.HOTBAR) {
 				float cx = left ? x + 188 : x - 9;

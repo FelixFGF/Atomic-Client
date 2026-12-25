@@ -196,7 +196,7 @@ public final class Chats {
 	private static final java.net.http.HttpClient HTTP = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(8)).build();
 
 	/** The bytes of a picture of our own service, null if it is gone. Only those load by themselves: any other server would learn the address of this PC. */
-	private static byte[] fetch(String link) {
+	static byte[] fetch(String link) {
 		try {
 			var r = HTTP.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(link.replace("/p/", "/i/"))).timeout(java.time.Duration.ofSeconds(20)).build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
 			return r.statusCode() == 200 && r.headers().firstValue("Content-Type").orElse("").startsWith("image/") ? r.body() : null;

@@ -247,7 +247,6 @@ public final class MenuScreen extends FgfScreen {
 			ui.text(SdfFont.TEXT, say, x + 14, y - 30, 9.5f, 0xFFFFFFFF);
 			if (ui.button("scene-fix", T.t("Fix it"), x + cw - 92, y - 35, 84, 22, true)) minecraft.setScreen(new FixScreen(this));
 		}
-		if (live && !Scenes.failing() && ui.iconButton("scene-help", "gear", x, y - 24, 20, T.t("Background looks wrong?"), false)) minecraft.setScreen(new FixScreen(this));
 		if (live && ui.iconButton("scene-prev", "back", x, y + 3, 22, T.t("Previous scene"), false)) scene(-1);
 		if (live && ui.iconButton("scene-next", "next", x + 25, y + 3, 22, T.t("Next scene"), false)) scene(1);
 		ui.text(SdfFont.BOLD, T.t(info.name()), x + 58, y, 11.5f, 0xFFFFFFFF);

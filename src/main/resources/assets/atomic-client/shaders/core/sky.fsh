@@ -19,10 +19,10 @@ vec3 auroraBand(vec3 d, float t, vec3 a, vec3 b, float freq) {
     for (int i = 0; i < 16; i++) {
         float h = 0.55 + (float(i) / 16.0 + dither) * 0.75;
         vec2 p = d.xz * h / (d.y + 0.12);
-        float w = noise2(p * 0.55 * freq + vec2(t * 0.05, t * 0.03)) * 3.0;
-        float curtain = noise2(vec2(p.x * 1.1 * freq + w, p.y * 0.5 * freq - t * 0.10));
+        float w = fgfNoise2(p * 0.55 * freq + vec2(t * 0.05, t * 0.03)) * 3.0;
+        float curtain = fgfNoise2(vec2(p.x * 1.1 * freq + w, p.y * 0.5 * freq - t * 0.10));
         float v = pow(1.0 - abs(curtain * 2.0 - 1.0), 9.0);
-        v *= 0.65 + 0.35 * noise2(p * 9.0 + t * 0.4);
+        v *= 0.65 + 0.35 * fgfNoise2(p * 9.0 + t * 0.4);
         float k = float(i) / 15.0;
         sum += mix(a, b, k) * v * (1.0 - k * 0.75);
     }
@@ -174,7 +174,7 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
     c += vec3(0.62, 0.66, 1.0) * flash * (0.10 + 0.55 * pow(near, 5.0)) * (0.4 + cl.b * 3.0);
     float bolt = az - atan(cos(fa), sin(fa));
     bolt = atan(sin(bolt), cos(bolt));
-    float path = (noise2(vec2(up * 13.0, flashAt)) - 0.5) * 0.24 + (noise2(vec2(up * 47.0, flashAt)) - 0.5) * 0.05;
+    float path = (fgfNoise2(vec2(up * 13.0, flashAt)) - 0.5) * 0.24 + (fgfNoise2(vec2(up * 47.0, flashAt)) - 0.5) * 0.05;
     float bd = abs(bolt - path);
     c += vec3(0.85, 0.88, 1.0) * flash * step(up, 0.5) * step(0.0, up) * (smoothstep(0.006, 0.0, bd) * 2.2 + 0.35 * exp(-bd * 26.0));
     starMask = 0.0;
@@ -183,10 +183,10 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
     vec2 p = d.xz / (abs(up) + 0.30);
     for (int i = 0; i < 4; i++) {
         float fi = float(i);
-        float y = length(p + vec2(0.25 * sin(fi), 0.2)) * (1.0 + 0.1 * fi) + 0.36 * noise2(p * 1.3 + vec2(fi * 3.0, t * 0.10)) + 0.05 * sin(t * 0.3 + fi);
+        float y = length(p + vec2(0.25 * sin(fi), 0.2)) * (1.0 + 0.1 * fi) + 0.36 * fgfNoise2(p * 1.3 + vec2(fi * 3.0, t * 0.10)) + 0.05 * sin(t * 0.3 + fi);
         c += vec3(0.62, 0.90, 1.0) * exp(-abs(y - 0.45 - fi * 0.42) * 13.0) * 0.38 * pat * (1.0 + 0.5 * beat);
     }
-    float ice = pow(noise2(p * 42.0 + 3.0), 14.0);
+    float ice = pow(fgfNoise2(p * 42.0 + 3.0), 14.0);
     c += ice * 0.8 * (0.5 + 0.5 * sin(t * 2.0 + p.x * 30.0));
 #elif STYLE == 11 // prism rays
     c = grade(vec3(0.06, 0.03, 0.14), vec3(0.018, 0.012, 0.06), up);
@@ -220,7 +220,7 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
         float along = -dot(rel, dir), side = length(rel + dir * along);
         float tail = smoothstep(0.75, 0.0, along) * step(0.0, along) * exp(-side * side / (0.0003 + 0.006 * along * along + 0.0011 * along));
         vec3 tint = mix(vec3(0.42, 0.72, 1.0), vec3(1.0, 0.62, 0.95), r);
-        c += tint * tail * (0.55 + 0.5 * noise2(vec2(along * 36.0 - t * 3.0, side * 160.0))) * pat * (1.0 + 0.6 * beat);
+        c += tint * tail * (0.55 + 0.5 * fgfNoise2(vec2(along * 36.0 - t * 3.0, side * 160.0))) * pat * (1.0 + 0.6 * beat);
         c += vec3(1.0) * (smoothstep(0.012, 0.004, length(rel)) + 0.5 * exp(-length(rel) * 52.0));
     }
 #elif STYLE == 14 // star rain
@@ -240,7 +240,7 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
     vec2 q = p;
     for (int i = 0; i < 4; i++) {
         q += vec2(sin(q.y * 1.7 + t * 0.35 + float(i)), cos(q.x * 1.6 - t * 0.30)) * 0.55;
-        l += pow(1.0 - abs(noise2(q * 1.05 + float(i) * 3.0) * 2.0 - 1.0), 12.0) / (1.0 + float(i) * 0.5);
+        l += pow(1.0 - abs(fgfNoise2(q * 1.05 + float(i) * 3.0) * 2.0 - 1.0), 12.0) / (1.0 + float(i) * 0.5);
     }
     c = grade(vec3(0.02, 0.20, 0.23), vec3(0.0, 0.10, 0.14), up);
     c += vec3(0.32, 1.0, 0.86) * l * 0.55 * pat * (1.0 + 0.6 * beat);
@@ -337,9 +337,9 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
         c += vec3(0.85, 0.92, 1.0) * smoothstep(0.10, 0.02, length(fract(g) - o)) * step(0.45, hash2(id + 3.0)) * 0.7 * pat;
     }
 #elif STYLE == 24 // candy swirl around the zenith
-    float ra = acos(clamp(up, -1.0, 1.0)), sw = az * 3.0 + ra * 5.0 - t * 0.12 + 0.5 * noise2(d.xz * 3.0);
+    float ra = acos(clamp(up, -1.0, 1.0)), sw = az * 3.0 + ra * 5.0 - t * 0.12 + 0.5 * fgfNoise2(d.xz * 3.0);
     float stripe = smoothstep(-0.25, 0.25, sin(sw));
-    c = mix(vec3(0.42, 0.03, 0.07), vec3(0.80, 0.66, 0.66), stripe * 0.75) * mix(0.55, 1.0, noise3(vec3(cos(sw) * 1.2 + 4.0, sin(sw) * 1.2 + 4.0, ra * 6.0)));
+    c = mix(vec3(0.42, 0.03, 0.07), vec3(0.80, 0.66, 0.66), stripe * 0.75) * mix(0.55, 1.0, fgfNoise3(vec3(cos(sw) * 1.2 + 4.0, sin(sw) * 1.2 + 4.0, ra * 6.0)));
     c *= smoothstep(1.75, 0.5, ra) * (0.75 + 0.35 * beat);
     c = mix(grade(vec3(0.30, 0.08, 0.13), vec3(0.10, 0.015, 0.04), up), c, clamp(pat * 0.8, 0.0, 1.0) * smoothstep(0.0, 0.35, up));
     vec3 gd = floor(d * 60.0);
@@ -391,7 +391,7 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
         vec2 e = vec2(p.x + p.y, p.x - p.y) * 0.7071;
         float diag = 0.0010 / (abs(e.x) + 0.0010) * exp(-abs(e.y) * 11.0) + 0.0010 / (abs(e.y) + 0.0010) * exp(-abs(e.x) * 11.0);
         vec2 way = p / max(r, 1e-4);
-        float rays = pow(noise3(vec3(way * 5.0 + 20.0, t * 0.15)) * 0.6 + noise3(vec3(way * 12.0 + 40.0, t * 0.1)) * 0.4, 3.0) * exp(-r * 2.4);
+        float rays = pow(fgfNoise3(vec3(way * 5.0 + 20.0, t * 0.15)) * 0.6 + fgfNoise3(vec3(way * 12.0 + 40.0, t * 0.1)) * 0.4, 3.0) * exp(-r * 2.4);
         c += vec3(1.0, 0.86, 0.58) * (cross4 * 0.9 + diag * 0.7 + exp(-r * 34.0) * 1.7 + exp(-r * 6.0) * 0.34 + rays * 1.2 * pat) * pulse;
     }
     c += cloudsLayer(d, t * 0.5, vec3(0.13, 0.08, 0.16), vec3(0.62, 0.40, 0.34), 0.58, 0.8) * 0.45 * smoothstep(0.5, 0.05, up) * pat;
@@ -409,7 +409,7 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
     starMask = smoothstep(0.55, 0.95, up) * 0.35;
 #elif STYLE == 28 // christmas eve: heavy flakes in layers, moon halo, glow of a village at the horizon
     c = grade(vec3(0.22, 0.31, 0.50), vec3(0.018, 0.035, 0.095), up);
-    c += vec3(1.0, 0.60, 0.26) * exp(-abs(up - 0.01) * 11.0) * (0.24 + 0.14 * noise2(vec2(az * 5.0, 1.0))) * pat;
+    c += vec3(1.0, 0.60, 0.26) * exp(-abs(up - 0.01) * 11.0) * (0.24 + 0.14 * fgfNoise2(vec2(az * 5.0, 1.0))) * pat;
     c += cloudsLayer(d, t * 0.4, vec3(0.10, 0.15, 0.27), vec3(0.42, 0.50, 0.68), 0.50, 0.9) * 0.55 * smoothstep(0.62, 0.10, up);
     float halo = acos(clamp(dot(d, Moon.xyz), -1.0, 1.0));
     c += vec3(0.62, 0.74, 1.0) * (0.22 * exp(-halo * 5.0) + 0.10 * smoothstep(0.03, 0.0, abs(halo - 0.38)));

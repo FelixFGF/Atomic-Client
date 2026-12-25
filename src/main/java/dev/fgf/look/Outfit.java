@@ -33,6 +33,8 @@ public final class Outfit {
 		public final com.mojang.blaze3d.vertex.PoseStack base = new com.mojang.blaze3d.vertex.PoseStack();
 		public float speed, up;
 		public boolean ground, flying, based, armored;
+		/** A preview of the movement animations: they show even when switched off, and "away" without waiting. */
+		public boolean preview, away;
 		/** The player here does not want to see this cape. */
 		boolean noCape;
 		/** Pet relative to the feet of the player in world directions, its yaw and its steps. */

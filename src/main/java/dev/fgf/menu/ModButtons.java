@@ -28,6 +28,15 @@ final class ModButtons {
 		return key.matches("(menu|options|gui|title|narrator|narration|accessibility|language|advancements|stats|commandBlock|selectWorld|multiplayer|realms|mco|spectatorMenu|text|key|chat|credits_and_attribution)\\..*");
 	}
 
+	/** Essential names its picture buttons "<essential_wardrobe>": shown as "Essential Wardrobe". */
+	static String readable(String name) {
+		if (!name.startsWith("<") || !name.endsWith(">")) return name;
+		var out = new StringBuilder();
+		for (String word : name.substring(1, name.length() - 1).split("[_:. -]+"))
+			if (!word.isEmpty()) out.append(out.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
+		return out.toString();
+	}
+
 	static List<Extra> of(Supplier<Screen> original, int width, int height) {
 		List<Extra> out = new ArrayList<>();
 		Minecraft mc = Minecraft.getInstance();
@@ -37,7 +46,7 @@ final class ModButtons {
 			s.init(width, height);
 			for (var c : s.children()) {
 				if (!(c instanceof AbstractButton b) || !b.active || !b.visible) continue;
-				String name = b.getMessage().getString().strip();
+				String name = readable(b.getMessage().getString().strip());
 				if (name.isEmpty() || b.getMessage().getContents() instanceof TranslatableContents t && vanilla(t.getKey()) || name.startsWith("Copyright")) continue;
 				if (out.stream().anyMatch(e -> e.name.equals(name))) continue;
 				out.add(new Extra(name, () -> b.onPress(new KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0))));

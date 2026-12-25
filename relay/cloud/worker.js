@@ -259,6 +259,14 @@ class User {
 			case 'LINK':
 				if (this.mutual(x) && a.length === 3 && /^[a-z0-9:]{1,24}$/.test(a[2])) this.link(this.to(x), a[2]);
 				return;
+			case 'PIC': // a shared picture, only to the Atomic players on the same server: both have each other in the player list
+				if (Date.now() - (this.picAt ?? 0) < 3000 || !new RegExp('^https?://' + this.host.replace(/\./g, '\\.') + '/p/\\w{12}$').test(x)) return;
+				this.picAt = Date.now();
+				for (const u of this.seen) {
+					const other = users.get(u);
+					if (other && other.seen.has(this.id)) other.send('PIC', this.id, this.name, x);
+				}
+				return;
 			case 'SHOT': return this.shot();
 			case 'UNSHOT': return this.unshot(x);
 			case 'PARTY': return this.group(x, a[2] ?? '');

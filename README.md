@@ -26,6 +26,8 @@ More than 30 animated skies, day and night, clouds, snow, rain, mist, reflection
 ![Black hole sky](https://cdn.modrinth.com/data/pyjVtrA6/images/3b0905fb7d31f679f706ada3e680a468c04bc196.jpg)
 ![Reflections on the ground](https://cdn.modrinth.com/data/pyjVtrA6/images/7baeda12800733c6a8f7face3f96ce726cacc42d.jpg)
 
+**Glass hands** turn your hand and item into glass in twelve materials (fog, star cloud, galaxy, liquid chrome, deep water, cut crystal, lightning, hologram, aurora and more) with outline, glow, sparks, flames, a light sweep, scan lines and rainbow colours, each with its own slider. **Live in the game** shrinks the settings to one side, so you see every change while you make it.
+
 ### HUD
 Life, hunger, armour and level as bars, armour durability with a warning, FPS, ping, coordinates, compass, effects, keystrokes, minimap with waypoints and more. Drag, resize, lock, undo and share a layout as a code. Own crosshair, a custom F3 screen with your lines and colours, and potion particles in your size and colour.
 
@@ -44,7 +46,7 @@ Replay of the last moments, recording with the sound sources you choose, a galle
 ![Pictures and clips](https://cdn.modrinth.com/data/pyjVtrA6/images/12824ef4350bc4b57730f6af6de0056c546c4ee8.jpg)
 
 ### Friends
-Find players with Atomic Client, send requests, chat, and open your single player world for friends. An **Invite to game** button in the chat sends an invitation card with a Join button that stays in the chat, and the Friends tab in Multiplayer keeps your invitations so you can join again. As host you can use `/kick name` on guests. You get a note when a friend joins you or starts watching. With the mod [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) installed by you and your friend, voice chat works in your hosted world without any set-up; you can switch it off in the host settings. For a friend on a big public server there is a **Spectate** button: after your confirmation the game joins that server and sends the server's own spectate command once (you can change the command per server in `config.json`). It only works where the server lets players use it.
+Find players with Atomic Client, send requests, chat, and open your single player world for friends. An **Invite to game** button in the chat sends an invitation card with a Join button that stays in the chat, and the Friends tab in Multiplayer keeps your invitations so you can join again. As host you can use `/kick name` on guests. You get a note when a friend joins you or starts watching. With the mod [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) installed by you and your friend, voice chat works in your hosted world without any set-up; you can switch it off in the host settings. For a friend on a big public server there is a **Spectate** button: one click joins that server behind a loading picture and sends the server's own spectate command once (you can change the command per server in `config.json`). It only works where the server lets players use it.
 
 ### Performance
 **Fastest game options** (Performance, top right) first shows a list of every change. The top group changes only what happens behind the picture, so it looks the same. The group below changes the look a little and is off until you tick it. A second step offers Windows settings for the game (power plan, Game Mode, fast graphics card for Java, game priority, background capture). Atomic does that only after you allow it, only for the items you tick, only from a fixed list, and one click on Undo puts every item back. Java arguments cannot be changed by a running game: the page shows the current ones, a suggestion, and a Copy button for your launcher.
@@ -80,6 +82,9 @@ Visual effects cost frames. Measured in a village at 1920x1080 with distance 12,
 
 **The main menu shows a plain picture instead of the animated background.**
 Some graphics drivers refuse a menu shader, and some PCs have no graphics card. Atomic then shows a still picture of the scene. Press **Fix it** (or the small gear above the scene arrows) at the bottom left of the main menu: it shows your graphics card and driver, opens the driver page of its maker and switches between still picture and moving background. The module "Menu backgrounds" can be switched off for the normal Minecraft title screen.
+
+**Does it work on AMD and without a graphics card?**
+Version 0.1.9 changes shader code that strict graphics drivers can refuse, which should bring back sky, menu backgrounds, glass hands and cutscene effects on AMD. It is tested on NVIDIA and with a software renderer without any graphics card, not yet confirmed on AMD hardware. Without a graphics card the effects are drawn but slow.
 
 **Does it work with shader packs?**
 Shader packs bring their own sky, so Atomic's sky and weather step aside while one is active.

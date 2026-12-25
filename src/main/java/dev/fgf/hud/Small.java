@@ -64,6 +64,8 @@ public final class Small {
 	}
 
 	public static void register() {
+		Modules.add(new Watermark());
+		Fx.register();
 		watchKey = FgfClient.key("stopwatch", -1);
 		Modules.add(new Parts.Line("hud_speed", "Speed", "Speed", false, Risk.INFO, 0.004f, 0.34f, "How fast you move over the ground, in blocks per second.", () -> String.format(Locale.ROOT, "%.1f", speed)));
 		Modules.add(new Parts.Line("hud_session", "Play time", "Played", false, Risk.SAFE, 1, 0.11f, "Time since the game was started.", () -> clock((System.nanoTime() - START) / 1_000_000_000L)));

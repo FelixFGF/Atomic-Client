@@ -10,8 +10,8 @@ import net.minecraft.client.Minecraft;
 /** All emotes as a list, for those who do not want the wheel. */
 public final class EmotePage implements Page {
 	private final StringBuilder find = new StringBuilder();
-	private boolean arrange;
-	private Emotes.Emote held;
+	private final EmotePreview preview = new EmotePreview();
+	private Emotes.Emote shown;
 
 	@Override
 	public String title() {
@@ -26,17 +26,19 @@ public final class EmotePage implements Page {
 	@Override
 	public void draw(Ui u, float x, float y, float w, float h) {
 		u.line(Ui.id("emote-find", 0), find, T.t("Search emotes"), x, y - 1, w - 110, 21);
-		if (u.button("emote-arrange", T.t(arrange ? "Done" : "Arrange"), x + w - 104, y - 1, 98, 21, arrange)) {
-			arrange = !arrange;
-			held = null;
+		if (u.button("emote-wheel", T.t("Edit wheel"), x + w - 104, y - 1, 98, 21, false)) {
+			var mc = Minecraft.getInstance();
+			mc.setScreen(EmoteWheel.edit(mc.screen));
 		}
 		y += 28;
 		h -= 28;
-		if (arrange) {
-			u.text(SdfFont.TEXT, T.t(held == null ? "Click an emote, then click the place it shall go." : "Now click its new place."), x, y + 3, 9, Theme.MUTED);
-			if (Emotes.sorted() && u.button("emote-unsort", T.t("Usual order"), x + w - 104, y - 2, 98, 18, false)) Emotes.unsort();
-			y += 20;
-			h -= 20;
+		// the emote under the mouse, on the own skin
+		if (shown == null) shown = Emotes.choice().getFirst();
+		if (w > 360) {
+			w -= 126;
+			u.rect(x + w + 4, y, 120, Math.min(h, 180), Theme.R, Theme.wash(0x14));
+			preview.draw(u, shown, x + w + 4, y + 6, 120, Math.min(h, 180) - 26);
+			u.center(SdfFont.BOLD, u.fit(SdfFont.BOLD, T.t(shown.name), 9, 112), x + w + 64, y + Math.min(h, 180) - 15, 9, Theme.TEXT);
 		}
 		boolean own = Emotes.sorted();
 		int cols = Math.max(2, (int) (w / 165)), col = 0;
@@ -55,16 +57,11 @@ public final class EmotePage implements Page {
 				u.text(SdfFont.BOLD, T.t(group), x, cy + 3, 9.5f, Theme.MUTED);
 				cy += 20;
 			}
-			if (u.button("emote-" + e.id, T.t(e.name), x + col * (cw + 8), cy, cw, 28, arrange ? e == held : e.id.equals(Wear.own.emote))) {
-				if (!arrange) {
-					Minecraft.getInstance().setScreen(null);
-					Emotes.play(e.id);
-				} else if (held == null) held = e;
-				else {
-					if (held != e) Emotes.move(held, e);
-					held = null;
-					break; // the list is new now
-				}
+			float bx = x + col * (cw + 8);
+			if (u.mx >= bx && u.mx < bx + cw && u.my >= Math.max(cy, y) && u.my < Math.min(cy + 28, y + h)) shown = e;
+			if (u.button("emote-" + e.id, T.t(e.name), bx, cy, cw, 28, e.id.equals(Wear.own.emote))) {
+				Minecraft.getInstance().setScreen(null);
+				Emotes.play(e.id);
 			}
 			if (++col == cols) {
 				col = 0;

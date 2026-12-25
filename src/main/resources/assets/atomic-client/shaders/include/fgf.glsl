@@ -34,12 +34,12 @@ float hash3(vec3 p) {
     p += dot(p, p.zyx + 31.32);
     return fract((p.x + p.y) * p.z);
 }
-float noise2(vec2 p) {
+float fgfNoise2(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
 }
-float noise3(vec3 p) {
+float fgfNoise3(vec3 p) {
     vec3 i = floor(p), f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y),
@@ -48,7 +48,7 @@ float noise3(vec3 p) {
 float fbm3(vec3 p) {
     float s = 0.0, a = 0.5;
     for (int i = 0; i < OCT; i++) {
-        s += a * noise3(p);
+        s += a * fgfNoise3(p);
         p = p * 2.03 + vec3(17.1, 9.2, 5.7);
         a *= 0.5;
     }
@@ -57,7 +57,7 @@ float fbm3(vec3 p) {
 float fbm2(vec2 p) {
     float s = 0.0, a = 0.5;
     for (int i = 0; i < OCT; i++) {
-        s += a * noise2(p);
+        s += a * fgfNoise2(p);
         p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3;
         a *= 0.5;
     }
@@ -140,7 +140,7 @@ vec3 shootingStars(vec3 d, float time, float rate, float len) {
     return sum;
 }
 
-float craters(vec2 p) { return 0.72 + 0.28 * smoothstep(0.3, 0.7, noise2(p * 3.0 + 4.0)) - 0.10 * smoothstep(0.55, 0.75, noise2(p * 8.0)); }
+float craters(vec2 p) { return 0.72 + 0.28 * smoothstep(0.3, 0.7, fgfNoise2(p * 3.0 + 4.0)) - 0.10 * smoothstep(0.55, 0.75, fgfNoise2(p * 8.0)); }
 
 vec4 moonDisc(vec3 d, vec3 m, float size, float phase, vec3 tint) {
     vec3 r = normalize(cross(vec3(0.0, 1.0, 0.001), m)), u = cross(m, r);
