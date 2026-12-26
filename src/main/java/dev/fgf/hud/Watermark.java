@@ -33,8 +33,8 @@ public final class Watermark extends HudModule {
 			if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) return;
 			net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((s, g, mx, my, dt) -> {
 				d.begin(g);
-				Icons.logo(d, 16, s.height - 14, 18, Theme.logo, Theme.TEXT);
-				d.text(SdfFont.WIDE, "Atomic Client", 30, s.height - 19, 11, 0xE0FFFFFF);
+				Icons.logo(d, 17, s.height - 22.5f, 18, Theme.logo, Theme.TEXT); // y is the top of the logo: its middle (y + 9) lines up with the middle of the text
+				d.text(SdfFont.WIDE, "Atomic Client", 31, s.height - 19, 11, 0xE0FFFFFF);
 				d.flush();
 			});
 		});
