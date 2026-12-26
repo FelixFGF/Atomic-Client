@@ -65,6 +65,7 @@ public final class Small {
 
 	public static void register() {
 		Modules.add(new Watermark());
+		Watermark.containers();
 		Fx.register();
 		watchKey = FgfClient.key("stopwatch", -1);
 		Modules.add(new Parts.Line("hud_speed", "Speed", "Speed", false, Risk.INFO, 0.004f, 0.34f, "How fast you move over the ground, in blocks per second.", () -> String.format(Locale.ROOT, "%.1f", speed)));

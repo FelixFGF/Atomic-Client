@@ -2339,7 +2339,7 @@
 	"Click a place on the wheel.": "Klick einen Platz im Rad.",
 	"Now pick its emote.": "Jetzt wähle sein Emote.",
 	"Shield status": "Schild-Anzeige",
-	"Under the crosshair while you hold a shield: green when it works, red with a cooldown while it is broken.": "Unter dem Fadenkreuz, solange du ein Schild hältst: grün wenn es geht, rot mit Cooldown solange es gebrochen ist.",
+	"Under the crosshair: green while you hold your shield up, red with the time left while it is broken.": "Unter dem Fadenkreuz: grün solange du dein Schild hochhältst, rot mit Restzeit solange es gebrochen ist.",
 	"Ready colour": "Farbe bereit",
 	"Broken colour": "Farbe gebrochen",
 	"Distance below the crosshair": "Abstand unter dem Fadenkreuz"

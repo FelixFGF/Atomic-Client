@@ -12,7 +12,6 @@ import dev.fgf.ui.Theme;
 public final class Watermark extends HudModule {
 	public static Watermark module;
 	private final Setting.Choice shows = choice("shows", "Shows", 0, "Logo and name", "Logo only", "Name only");
-	public final Setting.Bool pause = bool("in_pause", "Also in the Escape menu", true);
 
 	Watermark() {
 		super("watermark", "Atomic sign", Cost.NONE, Risk.SAFE, true, 1, 1, "The logo and name of Atomic Client in a corner of the screen.");
@@ -25,6 +24,20 @@ public final class Watermark extends HudModule {
 		w = shows.v == 1 ? 18 : shows.v == 2 ? name + 12 : name + 28;
 		h = 17;
 		return true;
+	}
+
+	/** In the inventory, chests, furnaces and so on the name always stands bottom left, a little bigger. */
+	static void containers() {
+		var d = new Draw();
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((mc, screen, width, height) -> {
+			if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) return;
+			net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((s, g, mx, my, dt) -> {
+				d.begin(g);
+				Icons.logo(d, 16, s.height - 14, 18, Theme.logo, Theme.TEXT);
+				d.text(SdfFont.WIDE, "Atomic Client", 30, s.height - 19, 11, 0xE0FFFFFF);
+				d.flush();
+			});
+		});
 	}
 
 	@Override

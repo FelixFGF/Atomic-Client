@@ -50,6 +50,7 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 	}
 
 	void pose(PlayerModel m, AvatarRenderState s, Outfit.Worn w) {
+		if (s.isUsingItem) return; // shield up, bow drawn, eating: the arms of the game must be seen
 		boolean mine = w.o == Wear.own;
 		int[] o = w.o.stance;
 		if (mine ? !on() && !w.preview : o == null) return;

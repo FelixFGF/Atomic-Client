@@ -19,7 +19,7 @@ public final class ShieldBar extends Module {
 	private final Setting.Num width = num("width", "Width", 24, 10, 80, 2, ""), below = num("below", "Distance below the crosshair", 16, 4, 80, 2, "");
 
 	private ShieldBar() {
-		super("shield_state", "Shield status", Category.HUD, Cost.NONE, Risk.INFO, true, "Under the crosshair while you hold a shield: green when it works, red with a cooldown while it is broken.");
+		super("shield_state", "Shield status", Category.HUD, Cost.NONE, Risk.INFO, true, "Under the crosshair: green while you hold your shield up, red with the time left while it is broken.");
 	}
 
 	public static void register() {
@@ -30,6 +30,7 @@ public final class ShieldBar extends Module {
 			var stack = p.getOffhandItem().is(Items.SHIELD) ? p.getOffhandItem() : p.getMainHandItem();
 			if (!stack.is(Items.SHIELD)) return;
 			float left = p.getCooldowns().getCooldownPercent(stack, t.getGameTimeDeltaPartialTick(false));
+			if (left <= 0 && !p.isBlocking()) return; // ready and down: nothing to say, the bar would stand there for ever
 			float w = module.width.f(), x = g.guiWidth() / 2f - w / 2, y = g.guiHeight() / 2f + module.below.f();
 			Draw d = DRAW;
 			d.begin(g);

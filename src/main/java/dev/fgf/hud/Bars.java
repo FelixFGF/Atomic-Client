@@ -36,7 +36,7 @@ public final class Bars {
 
 	public static final class Bar extends Module implements OverlayScreen.Custom {
 		final int kind; // 0 life, 1 food, 2 armor, 3 level, 4 air, 5 totem count
-		final Setting.Choice look = choice("look", "Look", 0, "Flat", "Shine", "Parts", "Glass");
+		final Setting.Choice look = choice("look", "Look", 0, "Flat", "Shine", "Parts", "Glass", "Vanilla");
 		final Setting.Color color;
 		final Setting.Num width, height, round = num("round", "Round corners", 2, 0, 8, 0.5, ""), strength = num("strength", "Background", 62, 0, 100, 2, "%");
 		final Setting.Choice number;
@@ -194,6 +194,13 @@ public final class Bars {
 		}
 	}
 
+	private static void moved(GuiGraphics g, Bar b, Runnable draw) {
+		g.pose().pushMatrix();
+		g.pose().translate(b.moveX.f(), b.moveY.f());
+		draw.run();
+		g.pose().popMatrix();
+	}
+
 	private static Bar add(Identifier element, Bar b) {
 		Modules.add(b);
 		HudElementRegistry.replaceElement(element, old -> (g, t) -> {
@@ -201,7 +208,8 @@ public final class Bars {
 			boolean own = b.on();
 			if (own && b.kind == 3 && mc.player != null) // the same place also holds the jump bar of a horse and the player locator
 				own = mc.gameMode != null && mc.gameMode.hasExperience() && mc.player.jumpableVehicle() == null && (b.locator.v || !mc.player.connection.getWaypointManager().hasWaypoints());
-			if (own) try {
+			if (own && b.look.v == 4) moved(g, b, () -> old.render(g, t)); // the game's own hearts, food or XP bar, just somewhere else
+			else if (own) try {
 				b.draw(g);
 			} catch (RuntimeException e) {
 				dev.fgf.core.Safe.failed(b, e);
@@ -227,6 +235,7 @@ public final class Bars {
 				totem);
 		HudElementRegistry.replaceElement(VanillaHudElements.EXPERIENCE_LEVEL, old -> (g, t) -> {
 			if (!level.on()) old.render(g, t);
+			else if (level.look.v == 4) moved(g, level, () -> old.render(g, t));
 		});
 	}
 }

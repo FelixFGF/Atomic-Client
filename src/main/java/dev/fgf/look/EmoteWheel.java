@@ -24,7 +24,7 @@ public final class EmoteWheel extends FgfScreen {
 	/** Editing: click a place of the wheel, then the emote that shall be there. */
 	private final boolean edit;
 	private final EmotePreview preview = new EmotePreview();
-	private int place = -1;
+	private int place = -1, listed = -1; // the emote of the list under the mouse
 
 	public EmoteWheel(KeyMapping key) {
 		super("Emotes", null);
@@ -82,7 +82,7 @@ public final class EmoteWheel extends FgfScreen {
 	protected void draw(float in) {
 		int pages = pages();
 		page = Math.min(page, pages - 1);
-		if (ui.scroll != 0) turn(-(int) Math.signum(ui.scroll));
+		if (ui.scroll != 0 && !(edit && ui.mx > middle() + 240)) turn(-(int) Math.signum(ui.scroll));
 		if (ui.pressed(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT)) turn(1);
 		if (ui.pressed(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT)) turn(-1);
 		turn = Math.min(1, turn + ui.dt / 0.38f);
@@ -95,7 +95,7 @@ public final class EmoteWheel extends FgfScreen {
 		if (turn < 1 && old >= 0) set(old, cx, cy, r * (1 + 0.35f * t), -way * step * t, 1 - t, false);
 		set(page, cx, cy, r * (0.65f + 0.35f * t), way * step * (1 - t), Math.max(0.01f, t), true);
 		// the middle shows what the emote under the mouse looks like, on the own skin
-		int seen = over >= 0 ? page * SLOTS + over : edit ? place : -1;
+		int seen = over >= 0 ? page * SLOTS + over : listed >= 0 ? listed : edit ? place : -1;
 		if (seen >= 0) preview.draw(ui, Emotes.choice().get(seen), cx - 60, cy - 100, 120, 150);
 		float low = seen >= 0 ? cy + 60 : cy - 12;
 		ui.center(SdfFont.WIDE, ui.fit(SdfFont.WIDE, seen < 0 ? T.t("Emotes") : T.t(Emotes.choice().get(seen).name), 13, 170), cx, low, 13, Theme.TEXT);
@@ -147,9 +147,12 @@ public final class EmoteWheel extends FgfScreen {
 		ui.text(SdfFont.TEXT, ui.fit(SdfFont.TEXT, T.t(place < 0 ? "Click a place on the wheel." : "Now pick its emote."), 9, w), x, y - 16, 9, Theme.MUTED);
 		float off = ui.scroll(Ui.id("wheel-list", 0), x, y, w, h - 26, Emotes.choice().size() * 24);
 		ui.scissor(x, y, w, h - 26);
+		listed = -1;
 		for (int i = 0; i < Emotes.choice().size(); i++) {
 			var e = Emotes.choice().get(i);
-			if (ui.button("wheel-pick-" + e.id, T.t(e.name), x, y + i * 24 - off, w, 21, i == place) && place >= 0 && ui.my >= y && ui.my < y + h - 26) {
+			float top = y + i * 24 - off;
+			if (ui.mx >= x && ui.mx < x + w && ui.my >= Math.max(y, top) && ui.my < Math.min(y + h - 26, top + 21)) listed = i;
+			if (ui.button("wheel-pick-" + e.id, ui.fit(SdfFont.BOLD, T.t(e.name) + "  (" + T.t(e.group) + ")", 9, w - 8), x, y + i * 24 - off, w, 21, i == place) && place >= 0 && ui.my >= y && ui.my < y + h - 26) {
 				Emotes.swap(Emotes.choice().get(place), e);
 				break; // the list is new now
 			}

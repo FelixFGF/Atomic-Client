@@ -40,7 +40,8 @@ public final class Bow {
 	/** 0..1 while a bow or trident is drawn or a crossbow loaded, below 0 otherwise. */
 	private static float drawn(LocalPlayer p, float partial) {
 		var item = p.getUseItem();
-		if (!p.isUsingItem()) return -1;
+		// the game can stay "using" for a while after the item left the hand: then there is nothing to show
+		if (!p.isUsingItem() || !net.minecraft.world.item.ItemStack.isSameItem(item, p.getItemInHand(p.getUsedItemHand()))) return -1;
 		float ticks = p.getTicksUsingItem() + partial;
 		if (item.getItem() instanceof BowItem) return BowItem.getPowerForTime((int) ticks);
 		if (item.getItem() instanceof CrossbowItem) return Math.min(1, ticks / CrossbowItem.getChargeDuration(item, p));
