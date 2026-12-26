@@ -75,7 +75,7 @@ The setup starts by itself the first time. Right Shift opens the HUD editor, fro
 ## FAQ
 
 **Which versions do I need?**
-Minecraft Java Edition 1.21.11, Fabric Loader 0.18.1 or newer, Fabric API and Java 21. Client only. It is made for Windows: song display, beat and clips need it, and clips also need ffmpeg.
+Minecraft Java Edition 1.21.11, a current Fabric Loader and Fabric API. Client only. It is made for Windows: song display, beat and clips need it, and clips also need ffmpeg.
 
 **Does it change my FPS?**
 Visual effects cost frames. Measured in a village at 1920x1080 with distance 12, together with Sodium, Lithium, ImmediatelyFast, EntityCulling and BadOptimizations: about 1537 FPS with all Atomic modules off, about 1276 with the "Pretty" preset, about 1228 with clip replay recording on top. Test PC: AMD Ryzen 7 9850X3D, NVIDIA GeForce RTX 5080, 64 GB RAM (4 GB for the game), Windows 11, Java 25, no shader pack. That is a high-end PC, so your numbers will be lower. Skies and reflections are the first things to switch off.
@@ -84,7 +84,7 @@ Visual effects cost frames. Measured in a village at 1920x1080 with distance 12,
 Some graphics drivers refuse a menu shader, and some PCs have no graphics card. Atomic then shows a still picture of the scene. Press **Fix it** (or the small gear above the scene arrows) at the bottom left of the main menu: it shows your graphics card and driver, opens the driver page of its maker and switches between still picture and moving background. The module "Menu backgrounds" can be switched off for the normal Minecraft title screen.
 
 **Does it work on AMD and without a graphics card?**
-Version 0.1.9 changes shader code that strict graphics drivers can refuse, which should bring back sky, menu backgrounds, glass hands and cutscene effects on AMD. It is tested on NVIDIA and with a software renderer without any graphics card, not yet confirmed on AMD hardware. Without a graphics card the effects are drawn but slow.
+Version changes shader code that strict graphics drivers can refuse, which should bring back sky, menu backgrounds, glass hands and cutscene effects on AMD. It is tested on NVIDIA and with a software renderer without any graphics card, not yet confirmed on AMD hardware. Without a graphics card the effects are drawn but slow.
 
 **Does it work with shader packs?**
 Shader packs bring their own sky, so Atomic's sky and weather step aside while one is active.
