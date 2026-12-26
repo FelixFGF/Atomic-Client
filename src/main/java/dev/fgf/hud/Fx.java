@@ -18,11 +18,18 @@ public final class Fx extends Module {
 	private static Fx module;
 	private final Setting.Bool hud = bool("on_hud", "On HUD parts", true), hotbar = bool("on_hotbar", "On the hotbar", true), board = bool("on_board", "On the scoreboard", true),
 			list = bool("on_list", "On the player list", true), bars = bool("on_bars", "On the bars", false);
-	private final Setting.Color a = color("a", "First colour", 0xFF6E5BFF), b = color("b", "Second colour", 0xFF62E0FF);
+	/** The same twelve materials as the glass hands: colours and mood for the HUD, not the shader of the hand. {first, second, rainbow %, scan lines %} */
+	private static final int[][] LOOKS = {{0xFFDDEEFF, 0xFFAAD4FF, 0, 0}, {0xFFB8C4D8, 0xFF8090A8, 0, 0}, {0xFF3B2A8F, 0xFFB69CFF, 0, 0}, {0xFFFFD84A, 0xFFFF6A2E, 0, 0},
+			{0xFFE8F0F8, 0xFFC4D2E4, 0, 0}, {0xFF5B2EA8, 0xFFFF5FB8, 0, 0}, {0xFFE8E8EE, 0xFF7C7C8C, 0, 0}, {0xFF0B4F8F, 0xFF3FD0E8, 0, 0},
+			{0xFFB8F0FF, 0xFFE6B8FF, 25, 0}, {0xFF9CC8FF, 0xFFFFFFFF, 0, 0}, {0xFF39E0C8, 0xFF3A8CFF, 0, 40}, {0xFF2CFF9A, 0xFF8A5CFF, 20, 0}};
+	private final Setting.Choice material = choice("material", "Material", 0, "Own colours", "Clear glass", "Fog", "Star cloud", "Energy", "Frosted glass", "Galaxy", "Liquid chrome", "Deep water", "Cut crystal",
+			"Lightning", "Hologram", "Aurora");
+	private final Setting.Color a = color("a", "First colour", 0xFF6E5BFF), b = color("b", "Second colour", 0xFF62E0FF), outline = color("outline", "Outline colour", 0xFFFFFFFF);
+	private final Setting.Bool ownOutline = bool("own_outline", "Own outline colour", false);
 	private final Setting.Num tint = num("tint", "Colour in the glass", 25, 0, 100, 5, "%"), glow = num("glow", "Glow around it", 45, 0, 100, 5, "%"),
 			edge = num("edge", "Outline", 60, 0, 100, 5, "%"), thick = num("thick", "Outline width", 1, 0.5, 3, 0.1, "x"), runner = num("runner", "Running light", 70, 0, 100, 5, "%"),
 			sweep = num("sweep", "Light sweep", 40, 0, 100, 5, "%"), sparks = num("sparks", "Sparks", 25, 0, 100, 5, "%"), shine = num("shine", "Shine on top", 40, 0, 100, 5, "%"),
-			rainbow = num("rainbow", "Rainbow colours", 0, 0, 100, 5, "%"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x");
+			flames = num("flames", "Flames", 0, 0, 100, 5, "%"), scan = num("scan", "Scan lines", 0, 0, 100, 5, "%"), rainbow = num("rainbow", "Rainbow colours", 0, 0, 100, 5, "%"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x");
 
 	Fx() {
 		super("glass_fx", "Glass effects on the HUD", Category.HUD, Cost.LOW, Risk.SAFE, false,
@@ -46,10 +53,12 @@ public final class Fx extends Module {
 
 	/** The colour at this place along the panel, 0..1. */
 	private int at(float share, float time) {
-		int c = Theme.mix(a.v, b.v, 0.5f + 0.5f * Mth.sin(share * Mth.TWO_PI + time));
-		if (rainbow.v <= 0) return c;
+		int[] l = material.v > 0 ? LOOKS[material.v - 1] : null;
+		int c = Theme.mix(l == null ? a.v : l[0], l == null ? b.v : l[1], 0.5f + 0.5f * Mth.sin(share * Mth.TWO_PI + time));
+		float mix = Math.max(rainbow.f(), l == null ? 0 : l[2]) / 100;
+		if (mix <= 0) return c;
 		int r = Mth.hsvToRgb(Mth.frac(share - time * 0.08f), 0.55f, 1f) | 0xFF000000;
-		return Theme.mix(c, r, rainbow.f() / 100);
+		return Theme.mix(c, r, mix);
 	}
 
 	/** Over a panel that has just been drawn, before what stands on it. */
@@ -66,7 +75,13 @@ public final class Fx extends Module {
 			float from = Math.max(0, pos), to = Math.min(w, pos + band);
 			if (to - from > 1) d.rect(x + from, y + 1, to - from, h - 2, Math.min(r, 3), Theme.alpha(0xFFFFFFFF, 0.22f * f.sweep.f() / 100 * (to - from) / band));
 		}
-		if (f.edge.v > 0) d.ring(x, y, w, h, r, 0.8f * f.thick.f(), Theme.alpha(f.at(0.75f, time), f.edge.f() / 100));
+		float scan = Math.max(f.scan.f(), f.material.v > 0 ? LOOKS[f.material.v - 1][3] : 0);
+		if (scan > 0) for (float yy = y + 1; yy < y + h - 1; yy += 2) d.rect(x + 1, yy, w - 2, 0.6f, 0, Theme.alpha(0xFF000000, 0.2f * scan / 100));
+		if (f.edge.v > 0) d.ring(x, y, w, h, r, 0.8f * f.thick.f(), Theme.alpha(f.ownOutline.v ? f.outline.v : f.at(0.75f, time), f.edge.f() / 100));
+		if (f.flames.v > 0) for (float fx = x + 2; fx < x + w - 2; fx += 4) { // little tongues along the top edge
+			float tall = f.flames.f() / 100 * (0.5f + 0.5f * Mth.sin(time * 6 + fx * 1.7f)) * Math.min(7, h * 0.4f);
+			d.rect(fx, y - tall, 2.5f, tall + 1, 1, Theme.alpha(f.at((fx - x) / w, time), 0.7f));
+		}
 		if (f.runner.v > 0) {
 			float len = 2 * (w + h), head = Mth.frac(time * 0.25f) * len;
 			for (int lap = 0; lap < 2; lap++) for (int i = 0; i < 14; i++) {

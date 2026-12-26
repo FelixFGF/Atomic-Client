@@ -2342,5 +2342,6 @@
 	"Under the crosshair: green while you hold your shield up, red with the time left while it is broken.": "Unter dem Fadenkreuz: grün solange du dein Schild hochhältst, rot mit Restzeit solange es gebrochen ist.",
 	"Ready colour": "Farbe bereit",
 	"Broken colour": "Farbe gebrochen",
-	"Distance below the crosshair": "Abstand unter dem Fadenkreuz"
+	"Distance below the crosshair": "Abstand unter dem Fadenkreuz",
+	"Own outline colour": "Eigene Umrandungsfarbe"
 }
