@@ -10,19 +10,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.ArrowRenderState;
 
-/** Flying arrows as own 3D models. Only the picture on this PC: hit box, damage and what others see stay the same. */
+/** Flying arrows as 3D models, a cosmetic: every Atomic player picks their own and the others see it. Hit box and damage stay the same. */
 public final class Arrows extends Module {
 	private static final String[] FILES = {"arrow_atom", "arrow_crystal", "arrow_rocket", "arrow_bolt", "arrow_sword", "arrow_candy"};
 	public static Arrows module;
 	private final Setting.Choice model = choice("model", "Model", 0, "Atom", "Crystal", "Rocket", "Lightning bolt", "Flying sword", "Candy cane");
 	private final Setting.Num size = num("size", "Size", 100, 50, 300, 10, "%"), spin = num("spin", "Spins", 360, -1440, 1440, 60, "\u00b0/s");
-	private final Setting.Bool mine = bool("mine", "Only my own arrows", false);
-	/** The render states of arrows this player shot; the states are reused, so it is set anew for every frame. */
-	private final java.util.Map<ArrowRenderState, Boolean> own = new java.util.WeakHashMap<>();
+	/** What the shooter of a render state wears, as {model, size %, turns}; the states are reused, so it is set anew for every frame. */
+	private final java.util.Map<ArrowRenderState, int[]> looks = new java.util.WeakHashMap<>();
 
 	private Arrows() {
 		super("arrow_models", "Arrow models", Category.COSMETICS, Cost.LOW, Risk.SAFE, false,
-				"Flying arrows look like a model of your choice. Only you see it, the arrow itself stays the same.");
+				"Your arrows look like a model of your choice, and other Atomic players see it too. The arrow itself stays the same.");
 		group("Outfit");
 	}
 
@@ -30,22 +29,46 @@ public final class Arrows extends Module {
 		module = Modules.add(new Arrows());
 	}
 
+	/** Sent with the outfit. */
+	String shared() {
+		return on() ? model.v + "," + size.i() + "," + spin.i() : "";
+	}
+
+	static int[] read(String s) {
+		String[] a = s.split(",");
+		if (a.length != 3) return null;
+		try {
+			return new int[]{Math.clamp(Integer.parseInt(a[0]), 0, FILES.length - 1), Math.clamp(Integer.parseInt(a[1]), 50, 300), Math.clamp(Integer.parseInt(a[2]), -1440, 1440)};
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
 	public void seen(ArrowRenderState state, net.minecraft.world.entity.Entity owner) {
-		if (on()) own.put(state, owner == Minecraft.getInstance().player);
+		int[] look = null;
+		if (owner != null && owner == Minecraft.getInstance().player) {
+			if (on()) look = new int[]{model.v, size.i(), spin.i()};
+		} else if (owner != null) {
+			Outfit o = Wear.of(owner);
+			if (o != null) look = o.arrow;
+		}
+		if (look == null) looks.remove(state);
+		else looks.put(state, look);
 	}
 
 	/** True if the model was drawn and the plain arrow is left out. */
 	public boolean draw(ArrowRenderState s, PoseStack pose, SubmitNodeCollector out) {
-		if (!on() || mine.v && !own.getOrDefault(s, false)) return false;
+		int[] look = looks.get(s);
+		if (look == null) return false;
 		pose.pushPose();
 		// the same turns as the game's arrow, which then points along +x; the models point along -z
 		pose.mulPose(Axis.YP.rotationDegrees(s.yRot - 90));
 		pose.mulPose(Axis.ZP.rotationDegrees(s.xRot));
 		pose.mulPose(Axis.YP.rotationDegrees(-90));
-		float k = size.f() / 100;
+		float k = look[1] / 100f;
 		pose.scale(k, k, k);
-		float turn = (System.currentTimeMillis() % 3_600_000L) / 1000f * spin.f();
-		Model3d.get(FILES[model.v]).submit(pose, out, s.lightCoords, 0, (part, p) -> {
+		float turn = (System.currentTimeMillis() % 3_600_000L) / 1000f * look[2];
+		Model3d.get(FILES[look[0]]).submit(pose, out, s.lightCoords, 0, (part, p) -> {
 			if (part.equals("spin")) p.mulPose(Axis.ZP.rotationDegrees(turn));
 		});
 		pose.popPose();

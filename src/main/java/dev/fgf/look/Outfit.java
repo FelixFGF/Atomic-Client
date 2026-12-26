@@ -11,6 +11,8 @@ public final class Outfit {
 	public float hatSize = 1, wingSize = 1;
 	public int paint, aura;
 	public String emote = "";
+	/** Arrow model of another player as {model, size %, turns}, null for the plain arrow. */
+	int[] arrow;
 	public long since; // nanoTime of the start of the emote
 	public float yaw;
 	public int orbit;
@@ -53,7 +55,7 @@ public final class Outfit {
 	public String encode() {
 		return String.join(";", Wear.HATS[hat], Wear.WINGS[wings], Wear.BACKS[back], Wear.PETS[pet], Wear.CAPES[cape], Float.toString(hatSize), Float.toString(wingSize),
 				Integer.toHexString(paint), emote.equals(Finale.ID) || emote.equals(Crown.ID) ? "" : emote, // the cutscenes stay on this computer
-				Integer.toString(orbit), dev.fgf.view.Names.shared(), Skins.code(), Stance.module == null ? "" : Stance.module.shared());
+				Integer.toString(orbit), dev.fgf.view.Names.shared(), Skins.code(), Stance.module == null ? "" : Stance.module.shared(), Arrows.module == null ? "" : Arrows.module.shared());
 	}
 
 	private static int index(String[] list, String s) {
@@ -83,6 +85,7 @@ public final class Outfit {
 		if (a.length > 10) o.plate = dev.fgf.view.Names.Plate.decode(a[10]);
 		if (a.length > 11 && Skins.valid(a[11])) o.skin = a[11];
 		if (a.length > 12) o.stance = Stance.read(a[12]);
+		if (a.length > 13) o.arrow = Arrows.read(a[13]);
 		o.emote = Emotes.get(a[8]) == null || a[8].equals(Finale.ID) || a[8].equals(Crown.ID) ? "" : a[8];
 		boolean same = before != null && before.emote.equals(o.emote);
 		o.since = same ? before.since : System.nanoTime();
