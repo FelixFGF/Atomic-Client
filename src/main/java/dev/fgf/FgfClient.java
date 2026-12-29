@@ -86,6 +86,8 @@ public final class FgfClient implements ClientModInitializer {
 		dev.fgf.view.Bow.register();
 		dev.fgf.look.Arrows.register();
 		dev.fgf.view.ShieldBar.register();
+		dev.fgf.perf.FakeFps.register();
+		dev.fgf.view.HitRange.register();
 		Modules.add(new dev.fgf.menu.PauseMenu.Style());
 		dev.fgf.view.Extras.register();
 		Modules.add(new dev.fgf.view.Puppet());

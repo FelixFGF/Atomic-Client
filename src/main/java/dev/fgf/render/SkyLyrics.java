@@ -43,7 +43,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 	private final Setting.Num glow = num("glow", "Glow", 0.4, 0, 1, 0.1, "");
 	private final Setting.Num depth = num("depth", "3D depth", 0.22, 0, 0.6, 0.02, "");
 	private final Setting.Num pulse = num("pulse", "Jump on the beat", 0.2, 0, 1, 0.1, "");
-	private final Setting.Bool shadow = bool("shadow", "Shadow on the ground", true);
+	private final Setting.Bool shadow = bool("shadow", "Shadow on the ground", true), alphabets = bool("alphabets", "Show Russian, Japanese, Korean and Chinese letters", true);
 
 	/** Where a line stands: centre of its lowest row, looking direction, size of a letter, height of the ground. */
 	private static final class Stand {
@@ -239,6 +239,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 
 	@Override
 	public void draw(Air normal, Air bright, float partial) {
+		dev.fgf.ui.SdfFont.otherAlphabets = alphabets.v;
 		var mc = Minecraft.getInstance();
 		long now = System.nanoTime();
 		float dt = Math.min(0.1f, (now - frame) / 1e9f);

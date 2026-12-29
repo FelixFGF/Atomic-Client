@@ -148,7 +148,14 @@ public final class ClipPage implements Page {
 			top += used;
 			area -= used;
 		}
-		if (!ffmpeg) u.wrap(SdfFont.TEXT, T.t("Clips use the free program ffmpeg. Install it from ffmpeg.org, restart Minecraft and switch clips on again. The client installs nothing by itself."), x, top, 9.5f, w - 20, 14, Theme.MUTED);
+		if (!ffmpeg) {
+			u.wrap(SdfFont.TEXT, T.t("Clips and videos use the free program ffmpeg. One click installs it into the Atomic Client folder. It is downloaded from the public FFmpeg-Builds project on GitHub (about 170 MB) and checked against its published checksum."), x, top, 9.5f, w - 20, 14, Theme.MUTED);
+			if (FfmpegInstall.supported()) {
+				String label = FfmpegInstall.running ? T.t("Installing") + " " + Math.round(FfmpegInstall.progress * 100) + " %" : T.t("Install ffmpeg");
+				if (u.button("ffmpeg-install", label, x, top + 46, 170, 24, !FfmpegInstall.running)) FfmpegInstall.start(this::refresh);
+				if (!FfmpegInstall.error.isEmpty()) u.wrap(SdfFont.TEXT, FfmpegInstall.error, x + 180, top + 52, 9.5f, w - 200, 14, Theme.MUTED);
+			}
+		}
 		else if (files.isEmpty()) u.wrap(SdfFont.TEXT, T.t("No clips here. Switch the replay on and press \"Save replay\", or start a recording. Videos stay on this PC unless you share one."), x, top, 9.5f, w - 20, 14, Theme.MUTED);
 		if (!ffmpeg) return;
 		float row = 46, off = u.scroll(Ui.id("clips", 0), x, top, w, area, files.size() * row);

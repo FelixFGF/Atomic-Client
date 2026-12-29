@@ -77,7 +77,7 @@ public final class CleanF3 extends Module {
 		BlockPos at = p.blockPosition();
 		boolean secret = mc.showOnlyReducedInfo(); // the server may hide the place
 		List<String[]> left = new ArrayList<>(), right = new ArrayList<>();
-		if (fps.v) left.add(new String[]{"FPS", mc.getFps() + "  " + String.format(Locale.ROOT, "%.1f ms", 1000f / Math.max(1, mc.getFps()))});
+		if (fps.v) left.add(new String[]{"FPS", dev.fgf.perf.FakeFps.shown(mc.getFps()) + "  " + String.format(Locale.ROOT, "%.1f ms", 1000f / Math.max(1, dev.fgf.perf.FakeFps.shown(mc.getFps())))});
 		if (xyz.v && !secret) left.add(new String[]{"XYZ", String.format(Locale.ROOT, "%.2f  %.2f  %.2f", p.getX(), p.getY(), p.getZ())});
 		if (chunk.v && !secret) left.add(new String[]{T.t("Chunk"), (at.getX() >> 4) + "  " + (at.getZ() >> 4)});
 		if (facing.v) left.add(new String[]{T.t("Facing"), T.t(capital(p.getDirection().getName())) + String.format(Locale.ROOT, "  %.0f / %.0f", ((p.getYRot() % 360) + 540) % 360 - 180, p.getXRot())});

@@ -50,11 +50,12 @@ final class ModButtons {
 				if (name.isEmpty() || b.getMessage().getContents() instanceof TranslatableContents t && vanilla(t.getKey()) || name.startsWith("Copyright")) continue;
 				if (out.stream().anyMatch(e -> e.name.equals(name))) continue;
 				out.add(new Extra(name, () -> b.onPress(new KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0))));
-				if (out.size() == 6) break;
+				if (out.size() == 10) break;
 			}
 		} catch (RuntimeException | LinkageError e) { // the menu of another mod must not take ours down
 			FgfClient.LOG.warn("Buttons of other mods could not be read: {}", e.toString());
 		}
+		settings(out, "essential", "Essential Settings", mc);
 		if (FabricLoader.getInstance().isModLoaded("modmenu") && out.stream().noneMatch(e -> e.name.toLowerCase(java.util.Locale.ROOT).contains("mod"))) out.addFirst(new Extra("Mod Menu", () -> {
 			try { // it can hide its button, its public entry point stays
 				mc.setScreen((Screen) Class.forName("com.terraformersmc.modmenu.api.ModMenuApi").getMethod("createModsScreen", Screen.class).invoke(null, mc.screen));
@@ -63,6 +64,29 @@ final class ModButtons {
 			}
 		}));
 		return out;
+	}
+
+	/**
+	 * Essential draws its settings icon with its own widgets, which cannot be pressed from here. Its Mod Menu entry point opens the same
+	 * settings screen, so the button goes there. Needs no Mod Menu: the entry point is read from the loader.
+	 */
+	private static void settings(List<Extra> out, String modId, String label, Minecraft mc) {
+		if (!FabricLoader.getInstance().isModLoaded(modId) || out.stream().anyMatch(e -> e.name.toLowerCase(java.util.Locale.ROOT).contains("setting"))) return;
+		out.add(new Extra(label, () -> {
+			try {
+				for (var c : FabricLoader.getInstance().getEntrypointContainers("modmenu", Object.class)) {
+					if (!c.getProvider().getMetadata().getId().equals(modId)) continue;
+					Object api = c.getEntrypoint();
+					Object factory = api.getClass().getMethod("getModConfigScreenFactory").invoke(api);
+					mc.setScreen((Screen) factory.getClass().getMethod("create", Screen.class).invoke(factory, mc.screen));
+					return;
+				}
+				dev.fgf.ui.Toasts.bad(label + ": not available in this version");
+			} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+				FgfClient.LOG.warn("{} could not be opened: {}", label, e.toString());
+				dev.fgf.ui.Toasts.bad(label + ": " + e.getClass().getSimpleName());
+			}
+		}));
 	}
 
 	/** Parts of the game, the loader and this client bring no buttons. */

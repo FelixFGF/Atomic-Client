@@ -17,7 +17,7 @@ public final class Sorting {
 			new Block(Category.MODULES, "Items", "items", "item_glow", "glass_hand", "hands", "shulker_view"),
 			new Block(Category.MODULES, "Hits", "hit_fx", "ripples", "hit_sound", "crystals", "bow_charge", "bow_path"),
 			new Block(Category.MODULES, "Clear view", "less", "totem_pop", "particles", "outline"),
-			new Block(Category.MODULES, "Outfit", "wings", "hat", "cape", "back", "pet", "own_model", "arrow_models", "shield_state", "glass_fx", "hide_armor", "stance"),
+			new Block(Category.MODULES, "Outfit", "wings", "hat", "cape", "back", "pet", "own_model", "arrow_models", "hit_range", "fake_fps", "shield_state", "glass_fx", "hide_armor", "stance"),
 			new Block(Category.MODULES, "Around me", "feet", "beat_fx", "aura", "trail", "path_trace", "jump_rings", "footprints", "petals", "ambient"),
 			new Block(Category.MODULES, "Name", "name_tags", "badge", "tiers"),
 			new Block(Category.MODULES, "Emotes", "emotes", "critical_mass", "midnight_crown", "puppet"),

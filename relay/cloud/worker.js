@@ -21,10 +21,17 @@ const ids = (s, max) => s.split(',').filter(x => UUID.test(x)).slice(0, max).map
 const emote = s => s.split(';')[8] ?? '';
 const OWNER_NAME = 'FelixFGF', OWNER = 9, MAX_RANKS = 1000;
 // things that belong to a rank, a higher rank may wear the things of the lower ones. Nothing else depends on ranks.
-const NEEDS = { Developer: OWNER, 'Co-Creator': 4, 'Idea bulb': 4, Nucleus: 3, 'Nucleus orbit': 3, VIP: 2, 'VIP crown': 2, Supporter: 1, 'Supporter spark': 1 };
+const NEEDS = { Developer: OWNER, Creator: 5, 'Co-Creator': 4, 'Idea bulb': 4, Nucleus: 3, 'Nucleus orbit': 3, VIP: 2, 'VIP crown': 2, Supporter: 1, 'Supporter spark': 1 };
 
 export default {
 	async fetch(request, env, context) {
+		// the Discord bot of the maker hands out the Creator rank; only with the secret that lives in the worker settings
+		if (request.method === 'GET' && new URL(request.url).pathname === '/api/creators') return env.HUB.get(env.HUB.idFromName('hub')).fetch(new Request('https://hub/internal/creators'));
+		if (request.method === 'POST' && new URL(request.url).pathname === '/api/creator') {
+			const given = new TextEncoder().encode(request.headers.get('authorization') ?? ''), want = new TextEncoder().encode('Bearer ' + (env.CREATOR_SECRET ?? ''));
+			if (!env.CREATOR_SECRET || given.length !== want.length || !crypto.subtle.timingSafeEqual(given, want)) return new Response(null, { status: 401 });
+			return env.HUB.get(env.HUB.idFromName('hub')).fetch(new Request('https://hub/internal/creator', { method: 'POST', body: (await request.text()).slice(0, 200), headers: { 'x-internal': env.CREATOR_SECRET } }));
+		}
 		if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return web(request, env, context);
 		// browsers always send an origin, the client never does: no web page may talk to the relay
 		if (request.headers.has('Origin')) return new Response(null, { status: 400 });
@@ -92,13 +99,45 @@ export class Hub {
 		const waiting = this.ranks.get('?' + name.toLowerCase());
 		if (waiting) {
 			this.ranks.delete('?' + name.toLowerCase());
-			this.ranks.set(id, { rank: waiting.rank, name });
+			this.ranks.set(id, { ...waiting, name });
 			this.storage.put('ranks', this.ranks);
 		}
 		return this.ranks.get(id)?.rank ?? 0;
 	}
 
+	/** Creator rank (5): given or taken back by name, never touches another rank. */
+	grant(name, on, tiktok = '') {
+		const low = name.toLowerCase(), u = [...this.users.values()].find(u => u.name.toLowerCase() === low);
+		if (u?.rank === OWNER) return false;
+		let had = 0;
+		for (const [id, r] of this.ranks) if (r.name.toLowerCase() === low || id === u?.id) had = r.rank;
+		if (had && had !== 5) return false;
+		for (const [id, r] of this.ranks) if (r.name.toLowerCase() === low || id === u?.id) this.ranks.delete(id);
+		if (on && this.ranks.size < MAX_RANKS) this.ranks.set(u ? u.id : '?' + low, { rank: 5, name: u ? u.name : name, tiktok });
+		this.storage.put('ranks', this.ranks);
+		if (u) {
+			u.rank = on ? 5 : 0;
+			u.send('RANK', u.rank);
+			u.look(u.wish);
+		}
+		return true;
+	}
+
 	async fetch(request) {
+		if (request.method === 'GET' && new URL(request.url).pathname === '/internal/creators') {
+			const list = {};
+			for (const r of this.ranks.values()) if (r.rank === 5 && r.tiktok && !r.name.startsWith('?')) list[r.name] = r.tiktok;
+			return new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } });
+		}
+		if (new URL(request.url).pathname === '/internal/creator') {
+			if (!this.env.CREATOR_SECRET || request.headers.get('x-internal') !== this.env.CREATOR_SECRET) return new Response(null, { status: 401 });
+			let body;
+			try { body = JSON.parse(await request.text()); } catch { return new Response('bad json', { status: 400 }); }
+			if (typeof body?.name !== 'string' || !/^\w{2,16}$/.test(body.name)) return new Response('bad name', { status: 400 });
+			const tiktok = typeof body.tiktok === 'string' ? body.tiktok.replace(/^@/, '') : '';
+			if (tiktok && !/^[\w.]{2,24}$/.test(tiktok)) return new Response('bad tiktok name', { status: 400 });
+			return new Response(this.grant(body.name, body.action !== 'remove', tiktok) ? 'ok' : 'not allowed', { status: 200 });
+		}
 		const from = request.headers.get('CF-Connecting-IP') ?? '';
 		if ((this.waiting.get(from) ?? 0) >= 20 || this.users.size >= MAX_USERS) return new Response(null, { status: 503 });
 		const [client, server] = Object.values(new WebSocketPair());
@@ -271,7 +310,7 @@ class User {
 			case 'UNSHOT': return this.unshot(x);
 			case 'PARTY': return this.group(x, a[2] ?? '');
 			case 'RANKS': return this.rank === OWNER ? this.ranks() : undefined;
-			case 'SETRANK': return this.rank === OWNER && /^\w{2,16}$/.test(x) && /^[0-4]$/.test(a[2]) ? this.setRank(x, +a[2]) : undefined;
+			case 'SETRANK': return this.rank === OWNER && /^\w{2,16}$/.test(x) && /^[0-5]$/.test(a[2]) ? this.setRank(x, +a[2]) : undefined;
 		}
 	}
 

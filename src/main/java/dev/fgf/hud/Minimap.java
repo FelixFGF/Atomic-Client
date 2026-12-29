@@ -113,10 +113,27 @@ public final class Minimap extends HudModule {
 			}
 			double a = Math.toRadians(yaw + 90);
 			float cx = (float) Math.cos(a), sz = (float) Math.sin(a);
-			d.line(52 - cx * 3, 52 - sz * 3, 52 + cx * 5, 52 + sz * 5, 2.2f, 0xFFFFFFFF);
-			d.circle(52, 52, 2.6f, Theme.accent);
+			// the view cone first, so the marker stays on top
+			for (int i = -4; i <= 4; i++) {
+				double b = a + Math.toRadians(i * 8);
+				d.line(52, 52, 52 + (float) Math.cos(b) * 24, 52 + (float) Math.sin(b) * 24, 5, Theme.alpha(Theme.accent, 0.06f));
+			}
+			// an arrow: dark outline, light body, pointing where you look
+			float tx = 52 + cx * 8, ty = 52 + sz * 8, lx = 52 - cx * 4.5f - sz * 4.2f, ly = 52 - sz * 4.5f + cx * 4.2f, rx = 52 - cx * 4.5f + sz * 4.2f, ry = 52 - sz * 4.5f - cx * 4.2f, nx = 52 - cx * 2, ny = 52 - sz * 2;
+			d.line(tx, ty, lx, ly, 4.2f, 0xFF0B0D14);
+			d.line(tx, ty, rx, ry, 4.2f, 0xFF0B0D14);
+			d.line(lx, ly, nx, ny, 4.2f, 0xFF0B0D14);
+			d.line(rx, ry, nx, ny, 4.2f, 0xFF0B0D14);
+			d.line(tx, ty, lx, ly, 2, 0xFFFFFFFF);
+			d.line(tx, ty, rx, ry, 2, 0xFFFFFFFF);
+			d.line(lx, ly, nx, ny, 2, 0xFFFFFFFF);
+			d.line(rx, ry, nx, ny, 2, 0xFFFFFFFF);
+			d.circle(52, 52, 2.4f, Theme.accent);
 		}
 		d.ring(0, 0, 104, 104, r, 1.2f, Theme.alpha(Theme.accent, 0.8f));
 		d.center(SdfFont.BOLD, "N", 52, 3, 8, Theme.TEXT);
+		d.center(SdfFont.BOLD, "S", 52, 93, 7, Theme.MUTED);
+		d.center(SdfFont.BOLD, "E", 98, 48, 7, Theme.MUTED);
+		d.center(SdfFont.BOLD, "W", 6, 48, 7, Theme.MUTED);
 	}
 }

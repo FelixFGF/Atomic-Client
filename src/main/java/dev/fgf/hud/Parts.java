@@ -81,7 +81,7 @@ public final class Parts {
 
 		@Override
 		public void tick() {
-			fps = Integer.toString(FrameStats.fps);
+			fps = Integer.toString(dev.fgf.perf.FakeFps.shown(FrameStats.fps));
 			low = T.t("min") + " " + FrameStats.min + "  " + T.t("max") + " " + FrameStats.max + "  1% " + FrameStats.low1;
 		}
 

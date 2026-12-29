@@ -17,8 +17,8 @@ import java.util.UUID;
 /** Atom in front of the names of Atomic users. FelixFGF has an own badge and name colour. */
 public final class Badge extends Module {
 	public static final int DEVELOPER = 9;
-	public static final String[] RANKS = {"", "Supporter", "VIP", "Nucleus", "Co-Creator"};
-	public static final int[] COLORS = {0xFFFFFFFF, 0xFF5AD1B0, 0xFFF2BB4A, 0xFFFF7A9C, 0xFF6FB8FF};
+	public static final String[] RANKS = {"", "Supporter", "VIP", "Nucleus", "Co-Creator", "Creator"};
+	public static final int[] COLORS = {0xFFFFFFFF, 0xFF5AD1B0, 0xFFF2BB4A, 0xFFFF7A9C, 0xFF6FB8FF, 0xFFFF9F4A};
 	private static final FontDescription FONT = new FontDescription.Resource(FgfClient.id("badge"));
 	public static Badge module;
 	private final Setting.Bool friends = bool("friends", "Mark friends", true), own = bool("own_name", "My own name in third person", true);
@@ -69,7 +69,7 @@ public final class Badge extends Module {
 		if (known) out.append(Component.literal("\uE0F1 ").withStyle(Style.EMPTY.withFont(FONT).withColor(owner(id) ? Theme.logo & 0xFFFFFF : COLOR)));
 		if (owner(id)) out.append(Component.literal("\uE0F2 ").withStyle(Style.EMPTY.withFont(FONT).withColor(0xFFC447)));
 		int r = ranks(id);
-		if (r > 0) out.append(Component.literal((char) (0xE0F2 + r) + " ").withStyle(Style.EMPTY.withFont(FONT).withColor(COLORS[r] & 0xFFFFFF)));
+		if (r > 0) out.append(Component.literal((char) (0xE0F2 + Math.min(r, 4)) + " ").withStyle(Style.EMPTY.withFont(FONT).withColor(COLORS[r] & 0xFFFFFF)));
 		if (friend) out.append(Component.literal("★ ").withStyle(Style.EMPTY.withColor(0xE9C46A)));
 		if (owner(id)) out.append(Component.literal(c.getString()).withStyle(Style.EMPTY.withColor(0xB7A8FF)));
 		else if (r > 0) out.append(Component.literal(c.getString()).withStyle(Style.EMPTY.withColor(COLORS[r] & 0xFFFFFF)));

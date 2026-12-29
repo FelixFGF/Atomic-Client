@@ -125,7 +125,12 @@ final class ChatPlayers {
 		DRAW.flush();
 	}
 
-	private static final int CW = 134, CH = 150;
+	private static final int CW = 134, CH = 160;
+
+	/** The buttons of the card; a creator of the programme gets one to the own TikTok profile. */
+	private String[] actions() {
+		return card != null && dev.fgf.social.Creators.handle(card.getProfile().name()) != null ? new String[]{"NameMC", "TikTok", "Message", "Copy ID"} : ACTIONS;
+	}
 
 	private float cardX() {
 		return width - W - 2 - CW - 4;
@@ -140,11 +145,14 @@ final class ChatPlayers {
 		DRAW.text(SdfFont.TEXT, id.toString().substring(0, 18) + "...", x + 34, y + 21, 6.2f, Theme.MUTED);
 		var tiers = dev.fgf.social.Tiers.all(id);
 		if (tiers.isEmpty()) DRAW.text(SdfFont.TEXT, T.t(dev.fgf.core.Permission.TIERS.granted() ? "No tiers known" : "Tiers are not allowed"), x + 8, y + 38, 7, Theme.MUTED);
-		for (int i = 0; i < Math.min(6, tiers.size()); i++) DRAW.text(SdfFont.TEXT, tiers.get(i), x + 8, y + 38 + i * 10, 7.5f, Theme.TEXT);
-		for (int i = 0; i < ACTIONS.length; i++) {
-			float by = y + CH - 55 + i * 17;
+		boolean creator = dev.fgf.social.Creators.handle(card.getProfile().name()) != null;
+		if (creator) DRAW.text(SdfFont.BOLD, T.t("Creator"), x + CW - 8 - DRAW.width(SdfFont.BOLD, T.t("Creator"), 7), y + 22, 7, 0xFFFF9F4A);
+		for (int i = 0; i < Math.min(creator ? 5 : 6, tiers.size()); i++) DRAW.text(SdfFont.TEXT, tiers.get(i), x + 8, y + 38 + i * 10, 7.5f, Theme.TEXT);
+		String[] list = actions();
+		for (int i = 0; i < list.length; i++) {
+			float by = y + CH - 4 - list.length * 17 + i * 17;
 			DRAW.rect(x + 6, by, CW - 12, 15, 3, Theme.wash(mx >= x + 6 && mx < x + CW - 6 && my >= by && my < by + 15 ? 0x44 : 0x20));
-			DRAW.center(SdfFont.BOLD, T.t(ACTIONS[i]), x + CW / 2f, by + 4, 7.5f, Theme.TEXT);
+			DRAW.center(SdfFont.BOLD, T.t(list[i]), x + CW / 2f, by + 4, 7.5f, Theme.TEXT);
 		}
 		DRAW.flush();
 		PlayerFaceRenderer.draw(g, card.getSkin(), Math.round(x) + 8, Math.round(y) + 8, 20);
@@ -163,11 +171,14 @@ final class ChatPlayers {
 	private boolean click(double mx, double my, int button) {
 		if (button != 0) return !inside(mx, my);
 		if (wanted && card != null && mx >= cardX() && mx < cardX() + CW && my >= height - 17 - CH && my < height - 17) {
-			int a = (int) Math.floor((my - (height - 17 - CH + CH - 55)) / 17);
+			String[] list = actions();
+			int a = (int) Math.floor((my - (height - 17 - 4 - list.length * 17)) / 17);
+			String pick = a >= 0 && a < list.length ? list[a] : "";
 			var mc = Minecraft.getInstance();
-			if (a == 0) net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(screen, java.net.URI.create("https://namemc.com/profile/" + card.getProfile().id()));
-			else if (a == 1) message(card);
-			else if (a == 2) {
+			if (pick.equals("NameMC")) net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(screen, java.net.URI.create("https://namemc.com/profile/" + card.getProfile().id()));
+			else if (pick.equals("TikTok")) net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(screen, dev.fgf.social.Creators.profile(dev.fgf.social.Creators.handle(card.getProfile().name()))); // the game shows the address before it opens
+			else if (pick.equals("Message")) message(card);
+			else if (pick.equals("Copy ID")) {
 				mc.keyboardHandler.setClipboard(card.getProfile().id().toString());
 				dev.fgf.ui.Toasts.info(T.t("Copied"));
 			}

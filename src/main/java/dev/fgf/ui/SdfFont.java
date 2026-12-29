@@ -47,6 +47,41 @@ public final class SdfFont {
 		this.file = file;
 	}
 
+	/** A font file of the system: only used for characters the bundled fonts do not have. */
+	private java.nio.file.Path system;
+
+	private SdfFont(java.nio.file.Path system) {
+		this.file = system.getFileName().toString();
+		this.system = system;
+	}
+
+	/** Cyrillic, Greek, Japanese, Korean and Chinese come from fonts of the PC. Off: such characters are skipped like before. */
+	public static volatile boolean otherAlphabets = true;
+	private static final String[] SYSTEM_FONTS = {"segoeui.ttf", "arial.ttf", "YuGothM.ttc", "meiryo.ttc", "msgothic.ttc", "malgun.ttf", "msyh.ttc", "simsun.ttc", "SimsunExtG.ttf"};
+	private static java.util.List<SdfFont> extra;
+
+	private static java.util.List<SdfFont> extra() {
+		if (extra != null) return extra;
+		var list = new java.util.ArrayList<SdfFont>();
+		String root = System.getenv().getOrDefault("WINDIR", "C:\\Windows");
+		for (String name : SYSTEM_FONTS) {
+			java.nio.file.Path p = java.nio.file.Path.of(root, "Fonts", name);
+			if (java.nio.file.Files.isRegularFile(p)) list.add(new SdfFont(p));
+		}
+		return extra = list;
+	}
+
+	private Glyph elsewhere(int cp) {
+		if (!otherAlphabets || system != null) return null;
+		for (SdfFont f : extra()) try {
+			Glyph g = f.glyph(cp);
+			if (g != null) return g;
+		} catch (RuntimeException e) {
+			FgfClient.LOG.warn("Font {} cannot be read: {}", f.file, e.toString());
+		}
+		return null;
+	}
+
 	public static SdfFont byName(String name) {
 		return switch (name) {
 			case "Bold" -> BOLD;
@@ -59,14 +94,14 @@ public final class SdfFont {
 
 	private void open() {
 		if (info != null) return;
-		try (InputStream in = SdfFont.class.getResourceAsStream("/assets/atomic-client/fonts/" + file + ".ttf")) {
+		try (InputStream in = system != null ? java.nio.file.Files.newInputStream(system) : SdfFont.class.getResourceAsStream("/assets/atomic-client/fonts/" + file + ".ttf")) {
 			byte[] bytes = in.readAllBytes();
 			data = MemoryUtil.memAlloc(bytes.length).put(bytes).flip();
 		} catch (IOException e) {
 			throw new IllegalStateException("font " + file, e);
 		}
 		STBTTFontinfo i = STBTTFontinfo.create();
-		if (!STBTruetype.stbtt_InitFont(i, data)) throw new IllegalStateException("font " + file);
+		if (!STBTruetype.stbtt_InitFont(i, data, Math.max(0, STBTruetype.stbtt_GetFontOffsetForIndex(data, 0)))) throw new IllegalStateException("font " + file);
 		scale = STBTruetype.stbtt_ScaleForPixelHeight(i, BAKE);
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			IntBuffer a = stack.mallocInt(1), d = stack.mallocInt(1), g = stack.mallocInt(1);
@@ -93,10 +128,9 @@ public final class SdfFont {
 			Glyph g = ascii[cp];
 			return g != null ? g : (ascii[cp] = bake(cp));
 		}
-		if (glyphs.containsKey(cp)) return glyphs.get(cp);
-		Glyph g = bake(cp);
-		glyphs.put(cp, g);
-		return g;
+		if (!glyphs.containsKey(cp)) glyphs.put(cp, bake(cp));
+		Glyph g = glyphs.get(cp);
+		return g != null ? g : elsewhere(cp);
 	}
 
 	private Glyph bake(int cp) {

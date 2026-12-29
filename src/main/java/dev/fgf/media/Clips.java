@@ -192,6 +192,7 @@ public final class Clips extends Module {
 	/** Only from PATH, never from the current folder. */
 	public static Path ffmpeg() {
 		boolean win = System.getProperty("os.name").startsWith("Windows");
+		if (Files.isRegularFile(FfmpegInstall.installed())) return FfmpegInstall.installed();
 		for (String d : System.getenv().getOrDefault("PATH", System.getenv().getOrDefault("Path", "")).split(File.pathSeparator)) try {
 			Path p = Path.of(d.replace("\"", "")).resolve(win ? "ffmpeg.exe" : "ffmpeg");
 			if (p.isAbsolute() && Files.isRegularFile(p)) return p;

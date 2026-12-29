@@ -21,14 +21,14 @@ public final class Wear {
 	static final String[] BACK_FILES = {"", "back_gift", "guitar", "skateboard", "back_jetpack", "back_pack"};
 	public static final String[] PETS = {"None", "Snowman", "Penguin", "Robot", "Fox", "Turtle", "Scout drone"};
 	static final String[] PET_FILES = {"", "pet_snowman", "pet_penguin", "pet_robot", "pet_fox", "pet_turtle", "pet_drone"};
-	public static final String[] CAPES = {"None", "Atomic", "Santa", "Snowfall", "Night sky", "Developer", "Supporter", "VIP", "Nucleus", "Co-Creator"};
+	public static final String[] CAPES = {"None", "Atomic", "Santa", "Snowfall", "Night sky", "Developer", "Supporter", "VIP", "Nucleus", "Co-Creator", "Creator"};
 	/** The animated one. */
 	public static final int DEV_CAPE = 5;
 	static final int SNOWMAN = 1, ROBOT = 3;
-	static final String[] CAPE_FILES = {"", "atomic", "santa", "snowfall", "night", "developer", "supporter", "vip", "nucleus", "cocreator"};
+	static final String[] CAPE_FILES = {"", "atomic", "santa", "snowfall", "night", "developer", "supporter", "vip", "nucleus", "cocreator", "creator"};
 
 	/** Things that belong to a rank. The relay takes them off everybody else, so changing this list changes only the own screen. */
-	private static final Map<String, Integer> NEEDS = Map.of("Developer", 9, "Co-Creator", 4, "Idea bulb", 4, "Nucleus", 3, "Nucleus orbit", 3, "VIP", 2, "VIP crown", 2, "Supporter", 1, "Supporter spark", 1);
+	private static final Map<String, Integer> NEEDS = Map.of("Creator", 5, "Developer", 9, "Co-Creator", 4, "Idea bulb", 4, "Nucleus", 3, "Nucleus orbit", 3, "VIP", 2, "VIP crown", 2, "Supporter", 1, "Supporter spark", 1);
 
 	/** Hovers beside the player instead of walking. */
 	static boolean flies(int pet) {
