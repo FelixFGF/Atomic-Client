@@ -49,6 +49,8 @@ public final class Wardrobe implements Page {
 			}
 		}
 		u.endScissor();
+		var credit = tab == 2 && show > 0 && show < all.length ? Catalog.cape(all[show]) : null;
+		if (credit != null && credit.by() != null) u.text(SdfFont.TEXT, T.t("by") + " " + credit.by(), x + w - 210 + 12, y + h - 38, 8.5f, Theme.MUTED);
 		float fx = x + w - fw;
 		u.rect(fx, y, fw - 4, h, Theme.R, Theme.wash(0x0E));
 		if (part.size != null && now > 0) {

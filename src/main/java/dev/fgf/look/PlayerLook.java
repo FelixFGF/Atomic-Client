@@ -365,7 +365,7 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 		boolean dev = o.cape == Wear.DEV_CAPE, mine = o == Wear.own; // the settings change only the own cape
 		float wide = mine ? Wear.cape.width.f() : 1, tall = mine ? Wear.cape.length.f() : 1;
 		int tint = mine ? Wear.cape.tint.v : -1, shine = mine && Wear.cape.glow.v ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : light;
-		out.submitCustomGeometry(p, RenderTypes.entityCutoutNoCull(FgfClient.id("textures/cape/" + Wear.CAPE_FILES[o.cape] + ".png")), (m, v) -> cloth(m, v, shine, c, 0, tint, 0, wide, tall));
+		out.submitCustomGeometry(p, RenderTypes.entityCutoutNoCull(Wear.capeTexture(o.cape)), (m, v) -> cloth(m, v, shine, c, 0, tint, 0, wide, tall));
 		if (!dev) return;
 		// 24 pictures of the light on the cloth, two are blended so it flows at every frame rate
 		float at = age * 12 % 24;

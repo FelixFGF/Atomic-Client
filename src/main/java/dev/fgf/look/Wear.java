@@ -7,6 +7,8 @@ import dev.fgf.core.Setting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 
+import java.util.List;
+import dev.fgf.FgfClient;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,7 +23,7 @@ public final class Wear {
 	static final String[] BACK_FILES = {"", "back_gift", "guitar", "skateboard", "back_jetpack", "back_pack"};
 	public static final String[] PETS = {"None", "Snowman", "Penguin", "Robot", "Fox", "Turtle", "Scout drone"};
 	static final String[] PET_FILES = {"", "pet_snowman", "pet_penguin", "pet_robot", "pet_fox", "pet_turtle", "pet_drone"};
-	public static final String[] CAPES = {"None", "Atomic", "Santa", "Snowfall", "Night sky", "Developer", "Supporter", "VIP", "Nucleus", "Co-Creator", "Creator"};
+	public static volatile String[] CAPES = {"None", "Atomic", "Santa", "Snowfall", "Night sky", "Developer", "Supporter", "VIP", "Nucleus", "Co-Creator", "Creator"};
 	/** The animated one. */
 	public static final int DEV_CAPE = 5;
 	static final int SNOWMAN = 1, ROBOT = 3;
@@ -35,7 +37,29 @@ public final class Wear {
 		return pet == ROBOT || PET_FILES[pet].equals("pet_drone");
 	}
 
+	/** Capes from the catalog join the list, at the end. Capes never leave it, so indices stay valid. */
+	static void addCapes(List<String> names) {
+		var all = new java.util.ArrayList<>(java.util.Arrays.asList(CAPES));
+		boolean grew = false;
+		for (String n : names) if (!all.contains(n)) {
+			all.add(n);
+			grew = true;
+		}
+		if (!grew) return;
+		CAPES = all.toArray(String[]::new);
+		if (cape != null) cape.kind.setOptions(java.util.Arrays.copyOfRange(CAPES, 1, CAPES.length));
+	}
+
+	/** The picture of a cape: from the client, or from the catalog. */
+	public static net.minecraft.resources.Identifier capeTexture(int i) {
+		var remote = Catalog.texture(CAPES[Math.min(i, CAPES.length - 1)]);
+		if (remote != null) return remote;
+		return FgfClient.id("textures/cape/" + CAPE_FILES[i < CAPE_FILES.length ? i : 1] + ".png");
+	}
+
 	public static boolean allowed(String thing) {
+		var remote = Catalog.cape(thing);
+		if (remote != null) return remote.allowed();
 		int need = NEEDS.getOrDefault(thing, 0);
 		return need == 0 || dev.fgf.social.Badge.rank(Minecraft.getInstance().getUser().getProfileId()) >= need;
 	}
@@ -111,6 +135,7 @@ public final class Wear {
 
 	/** Once per tick: takes over the switches. */
 	public static void tick() {
+		Catalog.tick();
 		own.hat = allowed(HATS[hat.worn()]) ? hat.worn() : 0;
 		own.wings = wings.worn();
 		own.back = back.worn();

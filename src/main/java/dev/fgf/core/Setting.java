@@ -135,9 +135,12 @@ public abstract class Setting {
 	}
 
 	public static final class Choice extends Setting {
-		public final String[] options;
+		public String[] options;
 		public int v;
 		public final int def;
+		/** A choice from the file that is not in the list yet (it comes later, for example from the catalog) and where the player left it. */
+		private String wanted;
+		private int loadedAt = -1;
 
 		public Choice(String id, String name, int def, String... options) {
 			super(id, name);
@@ -149,21 +152,40 @@ public abstract class Setting {
 			return options[v];
 		}
 
+		/** The list grew: keeps what is chosen, or finds the choice that was saved before the list was complete. */
+		public void setOptions(String[] now) {
+			String keep = wanted != null && v == loadedAt ? wanted : options[v];
+			options = now;
+			for (int i = 0; i < now.length; i++) if (now[i].equalsIgnoreCase(keep)) {
+				v = i;
+				wanted = null;
+				return;
+			}
+			v = Math.min(v, now.length - 1);
+		}
+
 		public boolean is(String option) {
 			return options[v].equals(option);
 		}
 
 		@Override
 		public JsonElement save() {
-			return new JsonPrimitive(options[v]);
+			return new JsonPrimitive(wanted != null && v == loadedAt ? wanted : options[v]);
 		}
 
 		@Override
 		public void load(JsonElement e) {
 			String s = e.getAsString();
+			wanted = null;
 			if (s.equals("Cherry grove")) s = "Sakura"; // the scene was renamed
 			if (s.equals("Atomic coins")) s = "Atomic icons";
-			for (int i = 0; i < options.length; i++) if (options[i].equalsIgnoreCase(s)) v = i;
+			boolean found = false;
+			for (int i = 0; i < options.length; i++) if (options[i].equalsIgnoreCase(s)) {
+				v = i;
+				found = true;
+			}
+			if (!found) wanted = s;
+			loadedAt = v;
 		}
 
 		@Override
