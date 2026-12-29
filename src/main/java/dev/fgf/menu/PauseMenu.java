@@ -103,15 +103,13 @@ public final class PauseMenu extends FgfScreen {
 		add("settings", "general", "Settings", "Everything of the client", () -> minecraft.setScreen(new OverlayScreen(this)));
 		add("wardrobe", "shirt", "Wardrobe", "Wings, capes, pets", () -> minecraft.setScreen(OverlayScreen.at(this, Category.COSMETICS, "Wardrobe")));
 		add("hud", "move", "Move the HUD", "Place and size of every display", () -> minecraft.setScreen(new HudEditor(this)));
-		add("effects", "sky", "Effects", "Sky, weather and light on or off", () -> minecraft.setScreen(OverlayScreen.at(this, Category.SKY, "Effects")));
 		add("options", "gear", "Game options", "Video, sound, controls, language", () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options)));
 		add("advancements", "star", "Advancements", "What you have reached", () -> minecraft.setScreen(new AdvancementsScreen(minecraft.player.connection.getAdvancements(), this)));
 		add("stats", "chart", "Statistics", "Your numbers in this world", () -> minecraft.setScreen(new StatsScreen(this, minecraft.player.getStats())));
 		if (minecraft.hasSingleplayerServer()) add("extra", "wifi", "Host world", "Play together with friends", () -> minecraft.setScreen(OverlayScreen.at(this, Category.SOCIAL, "My world")));
 		else add("extra", "flag", "Report players", "Hide or report players", () -> minecraft.setScreen(new SocialInteractionsScreen(this)));
 		add("quit", "exit", local ? "Save and quit" : "Disconnect", "Back to the title screen", this::quit);
-		add("pass", "star", "Battle Pass", "Season tier and rewards", () -> minecraft.setScreen(OverlayScreen.at(this, Category.COSMETICS, "Battle Pass")));
-		add("discord", "link", "Discord", "Opens the community server", () -> dev.fgf.social.Links.open(this, dev.fgf.social.Links.DISCORD));
+		add("pass", "star", "Atomic Journey", "Season tier and rewards", () -> minecraft.setScreen(OverlayScreen.at(this, Category.COSMETICS, "Atomic Journey")));
 		add("shot", "camera", "Screenshot", "Without this menu", () -> leave(() -> {
 			minecraft.setScreen(null);
 			dev.fgf.media.Clips.shootSoon();
@@ -126,8 +124,9 @@ public final class PauseMenu extends FgfScreen {
 		});
 		add("gallery", "image", "Screenshots", "Look, edit, share", () -> minecraft.setScreen(OverlayScreen.at(this, Category.MEDIA, "Pictures")));
 		add("clips", "clip", "Clips", "Watch your videos", () -> minecraft.setScreen(OverlayScreen.at(this, Category.MEDIA, "Clips")));
-		add("capture", "general", "Capture settings", "Length, quality and sound", () -> minecraft.setScreen(dev.fgf.ui.OverlayScreen.module(this, dev.fgf.media.Clips.module)));
-		if (fromServer()) add("server", "link", "Server menu", "Links and menus of this server", () -> {
+		// buttons of other mods (Essential and others) only work in the game's own menu: one button leads there, nothing is copied
+		boolean mods = !ModButtons.of(() -> new PauseScreen(true), width, height).isEmpty();
+		if (fromServer() || mods) add("server", mods ? "box" : "link", mods ? "Mod menus" : "Server menu", mods ? "Essential and other mods, in the game menu" : "Links and menus of this server", () -> {
 			original = true;
 			minecraft.setScreen(new PauseScreen(true));
 		});
@@ -137,34 +136,20 @@ public final class PauseMenu extends FgfScreen {
 		for (int i = 0; i < 4; i++) boxes.put(tiles[i], new Box(40 + i * 107, 154, 99, 96, false));
 		boxes.put("quit", new Box(40, 262, 206, 34, false));
 		boxes.put("server", new Box(254, 262, 206, 34, false));
-		// everything small sits bottom right in two rows of squares, nothing under "leave"
-		String[][] corner = {{"hud", "effects", "options", "advancements", "stats", "extra"}, {"shot", "record", "replay", "gallery", "clips", "capture"}, {"pass", "discord"}};
-		for (int row = 0; row < 2; row++) for (int i = 0; i < 6; i++) boxes.put(corner[row][i], new Box(353 - i * 53, 419 + row * 53, 48, 48, true));
-		if (minecraft.hasSingleplayerServer()) { // hosting sits bottom left, its square in the top row closes up
-			for (int i = 0; i < 5; i++) boxes.put(corner[0][i], new Box(353 - (i + 1) * 53, 419, 48, 48, true));
-			boxes.put("extra", new Box(40, 486, 206, 34, false));
-		}
-		boxes.put("pass", new Box(353, 366, 48, 48, true));
-		boxes.put("discord", new Box(300, 366, 48, 48, true));
+		// bottom right, two tidy rows: the game on top, pictures and videos below, nothing under "leave"
+		boolean hosting = minecraft.hasSingleplayerServer();
+		String[][] corner = {hosting ? new String[]{"pass", "hud", "options", "advancements", "stats"} : new String[]{"pass", "hud", "options", "advancements", "stats", "extra"},
+				{"shot", "record", "replay", "gallery", "clips"}};
+		for (int row = 0; row < 2; row++) for (int i = 0; i < corner[row].length; i++) boxes.put(corner[row][i], new Box(353 - i * 53, 419 + row * 53, 48, 48, true));
+		if (hosting) boxes.put("extra", new Box(40, 486, 206, 34, false));
 		boxes.put("figure", new Box(350, 50, 280, 235, true));
 		boxes.put("song", new Box(339, 328, 305, 60, true));
-		if (Config.global.get("pause") instanceof JsonObject all) for (var e : boxes.entrySet()) place(e.getKey(), e.getValue(), all);
+		if (Config.global.get("pause2") instanceof JsonObject all) for (var e : boxes.entrySet()) place(e.getKey(), e.getValue(), all);
 		// a layout saved before the small squares existed leaves the music card under them: lift it above
 		Box song = boxes.get("song");
 		for (int pass = 0; pass < 2; pass++) for (String[] row : corner) for (String id : row) {
 			Box c = boxes.get(id);
 			if (!c.hidden && c.right == song.right && song.x > c.x - c.w && c.x > song.x - song.w && song.y < c.y + c.h && c.y < song.y + song.h) song.y = c.y - song.h - 6;
-		}
-		int n = 0;
-		for (var e : ModButtons.of(() -> new PauseScreen(true), width, height)) {
-			String id = "mod-" + e.name();
-			entries.put(id, new Entry(id, "box", e.name(), "From another mod", e.press()));
-			boxes.computeIfAbsent(id, k -> new Box(0, 0, 124, 26, true));
-			if (!(Config.global.get("pause") instanceof JsonObject all) || !all.has(id)) {
-				boxes.get(id).x = 180 + n % 3 * 132; // top right, leaving stays the last button on the left
-				boxes.get(id).y = 18 + n / 3 * 32;
-			} else place(id, boxes.get(id), all);
-			n++;
 		}
 	}
 
@@ -193,7 +178,7 @@ public final class PauseMenu extends FgfScreen {
 			o.addProperty("hidden", b.hidden);
 			all.add(id, o);
 		});
-		Config.global.add("pause", all);
+		Config.global.add("pause2", all);
 		Config.save();
 	}
 
@@ -201,7 +186,7 @@ public final class PauseMenu extends FgfScreen {
 		minecraft.getReportingContext().draftReportHandled(minecraft, this, () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE), true);
 	}
 
-	private static final Map<String, String> SHORT = Map.ofEntries(Map.entry("shot", "Photo"), Map.entry("record", "Record"), Map.entry("replay", "Replay"), Map.entry("gallery", "Pictures"), Map.entry("capture", "Capture"), Map.entry("hud", "HUD"), Map.entry("options", "MC Options"), Map.entry("advancements", "Goals"), Map.entry("stats", "Stats"), Map.entry("extra", "Players"), Map.entry("pass", "Pass"), Map.entry("discord", "Discord"));
+	private static final Map<String, String> SHORT = Map.ofEntries(Map.entry("shot", "Photo"), Map.entry("record", "Record"), Map.entry("replay", "Replay"), Map.entry("gallery", "Pictures"), Map.entry("capture", "Capture"), Map.entry("hud", "HUD"), Map.entry("options", "MC Options"), Map.entry("advancements", "Goals"), Map.entry("stats", "Stats"), Map.entry("extra", "Players"), Map.entry("pass", "Journey"), Map.entry("discord", "Discord"), Map.entry("link", "Link"));
 
 	/** Draws one button in the shape its size allows. n = order of appearing. */
 	private boolean button(Entry e, Box b, int n, float out) {
@@ -392,7 +377,7 @@ public final class PauseMenu extends FgfScreen {
 		ui.glass(barX, barY, barW, 58, 8, Theme.glass(0xE6));
 		ui.text(SdfFont.TEXT, ui.fit(SdfFont.TEXT, T.t("Hold and drag to move. Drag the dot or use the mouse wheel for the size. X hides a part."), 9, barW - 190), barX + 12, barY + 10, 9, Theme.TEXT);
 		if (ui.button("pause-reset", T.t("Reset"), barX + barW - 160, barY + 6, 70, 20, false)) {
-			Config.global.remove("pause");
+			Config.global.remove("pause2");
 			picked = null;
 			init();
 		}

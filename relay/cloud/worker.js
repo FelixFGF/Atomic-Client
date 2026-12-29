@@ -9,7 +9,7 @@
 import { prove, official } from './proof.js';
 import { RELEASES } from './releases.js';
 import { web } from './pictures.js';
-import { award, blank, view } from './progress.js';
+import { award, blank, claim, view } from './progress.js';
 export { Pictures } from './pictures.js';
 
 const MAX_USERS = 2000, MAX_MESSAGE = 16384, MAX_SEEN = 250, PER_SECOND = 60, ASKS = 8, MAX_FRIENDS = 250, FLOOD = 2000, MAX_PIPES = 200, MAX_CHUNK = 1 << 20;
@@ -28,6 +28,15 @@ export default {
 	async fetch(request, env, context) {
 		// the Discord bot of the maker hands out the Creator rank; only with the secret that lives in the worker settings
 		const path = new URL(request.url).pathname, hub = () => env.HUB.get(env.HUB.idFromName('hub'));
+		if (path.startsWith('/internal/')) return new Response(null, { status: 404 }); // the hub's own routes are not for the internet
+		if (request.method === 'POST' && path === '/api/link/confirm') { // the player types the code from Discord; the hub limits the tries per address
+			return hub().fetch(new Request('https://hub/internal/link/confirm', { method: 'POST', body: (await request.text()).slice(0, 200), headers: { 'x-ip': request.headers.get('CF-Connecting-IP') ?? '' } }));
+		}
+		if (request.method === 'POST' && ['start', 'lookup', 'remove'].includes(path.slice(10)) && path.startsWith('/api/link/')) { // the Discord bot only
+			const given = new TextEncoder().encode(request.headers.get('authorization') ?? ''), want = new TextEncoder().encode('Bearer ' + (env.CREATOR_SECRET ?? ''));
+			if (!env.CREATOR_SECRET || given.length !== want.length || !crypto.subtle.timingSafeEqual(given, want)) return new Response(null, { status: 401 });
+			return hub().fetch(new Request('https://hub/internal/link/' + path.slice(10), { method: 'POST', body: (await request.text()).slice(0, 200), headers: { 'x-internal': env.CREATOR_SECRET } }));
+		}
 		if (request.method === 'GET' && (path === '/api/players' || path.startsWith('/api/player/'))) {
 			const names = path === '/api/players' ? new URL(request.url).searchParams.get('names') ?? '' : decodeURIComponent(path.slice(12));
 			return hub().fetch(new Request('https://hub/internal/players?names=' + encodeURIComponent(names.slice(0, 700))));
@@ -118,6 +127,55 @@ export class Hub {
 	}
 
 	/** XP record of a player, made when asked for. At most 20000 players are kept. */
+	/** Links a Discord account to a game name: the bot asks for a code, the player types it in the game. Codes live in memory for ten minutes. */
+	async link(op, request) {
+		const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+		let b;
+		try { b = JSON.parse(await request.text()); } catch { return json({ ok: false }, 400); }
+		const now = Date.now();
+		this.codes ??= new Map();
+		this.tries ??= new Map();
+		const ownerOf = id => { for (const p of this.progress.values()) if (p.discordId === id) return p; return null; };
+		if (op === 'confirm') {
+			const ip = request.headers.get('x-ip') ?? '', t = (this.tries.get(ip) ?? []).filter(x => now - x < 600_000);
+			if (t.length >= 10) return json({ ok: false, reason: 'slow down' }, 429);
+			t.push(now);
+			if (this.tries.size > 5000) this.tries.clear();
+			this.tries.set(ip, t);
+			const name = typeof b?.name === 'string' && /^\w{2,16}$/.test(b.name) ? b.name : '', code = typeof b?.code === 'string' ? b.code.toUpperCase() : '', c = this.codes.get(code);
+			if (!name || !c || c.until < now) return json({ ok: false }, 400);
+			const p = this.record(name);
+			if (!p) return json({ ok: false }, 400);
+			if (p.discordId && p.discordId !== c.id) return json({ ok: false, reason: 'linked' }, 400); // a name is claimed by whoever links first; the bot can unlink
+			const before = ownerOf(c.id);
+			if (before && before !== p) { delete before.discordId; delete before.discord; }
+			p.name = name;
+			p.discordId = c.id;
+			p.discord = c.tag;
+			this.codes.delete(code);
+			this.storage.put('progress', this.progress);
+			return json({ ok: true, discord: c.tag });
+		}
+		if (!this.env.CREATOR_SECRET || request.headers.get('x-internal') !== this.env.CREATOR_SECRET) return json({ ok: false }, 401);
+		const id = typeof b?.id === 'string' && /^\d{5,25}$/.test(b.id) ? b.id : '';
+		if (op === 'start') {
+			if (!id) return json({ ok: false }, 400);
+			for (const [k, v] of this.codes) if (v.id === id || v.until < now) this.codes.delete(k);
+			if (this.codes.size > 2000) return json({ ok: false }, 503);
+			const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(6));
+			const code = Array.from(r, x => letters[x % 32]).join('');
+			this.codes.set(code, { id, tag: String(b.tag ?? '').replace(/[^\w.\-@ #]/g, '').slice(0, 32) || 'discord', until: now + 600_000 });
+			return json({ ok: true, code, expires: 600 });
+		}
+		const p = id ? ownerOf(id) : this.progress.get(String(b?.name ?? '').toLowerCase());
+		if (op === 'lookup') return p?.discordId ? json({ ok: true, name: p.name ?? '', id: p.discordId, discord: p.discord }) : json({ ok: false }, 404);
+		if (op === 'remove') {
+			if (p) { delete p.discordId; delete p.discord; this.storage.put('progress', this.progress); }
+			return json({ ok: !!p });
+		}
+		return json({ ok: false }, 404);
+	}
+
 	record(name) {
 		const low = name.toLowerCase();
 		let p = this.progress.get(low);
@@ -162,6 +220,7 @@ export class Hub {
 			for (const n of (url.searchParams.get('names') ?? '').split(',').slice(0, 40)) if (/^\w{2,16}$/.test(n)) out.push(view(n, this.progress.get(n.toLowerCase()) ?? blank(), now));
 			return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
 		}
+		if (url.pathname.startsWith('/internal/link/')) return this.link(url.pathname.slice(15), request);
 		if (url.pathname === '/internal/xp' || url.pathname === '/internal/premium') {
 			if (!this.env.CREATOR_SECRET || request.headers.get('x-internal') !== this.env.CREATOR_SECRET) return new Response(null, { status: 401 });
 			let body;
@@ -318,7 +377,12 @@ class User {
 			case 'WANT': return /^\w{2,16}$/.test(x) ? this.stored(kept => { kept.sent = [...new Set([...kept.sent, x.toLowerCase()])].slice(-20); }, false) : undefined;
 			case 'UNWANT': return this.stored(kept => { kept.sent = kept.sent.filter(n => n !== x.toLowerCase()); }, false);
 			case 'FRIENDS': return this.setFriends(new Set(ids(x, MAX_SEEN)));
-			case 'XP': if (x === 'kill' && this.name) this.hub.give(this.name, 'kill', Number(a[2])); return; // the only source a game may report, limited by progress.js
+			case 'CLAIM': { // the player took a pass reward; the game checked the tier, this is only remembered
+				const p = this.name && this.hub.record(this.name);
+				if (p && claim(p, x)) this.hub.storage.put('progress', this.hub.progress);
+				return;
+			}
+			case 'XP': if ((x === 'kill' || x === 'task') && this.name) this.hub.give(this.name, x, Number(a[2])); return; // the only sources a game may report, limited by progress.js
 			case 'SEE': return this.see(new Set(ids(x, MAX_SEEN)));
 			case 'ASK': {
 				const u = [...users.values()].find(u => u !== this && u.name.toLowerCase() === x.toLowerCase());

@@ -70,7 +70,7 @@ public final class Catalog {
 		t.start();
 	}
 
-	/** The rewards of the battle pass: {"pass":{"rewards":[{"tier":5,"track":"free","type":"cape","name":"Nebula"}]}}. */
+	/** The rewards of the Atomic Journey: {"pass":{"rewards":[{"tier":5,"track":"free","type":"cape","name":"Nebula"}]}}. */
 	private static void rewards(JsonObject root) {
 		var out = new ArrayList<dev.fgf.social.Progress.Reward>();
 		if (root.get("pass") instanceof JsonObject pass && pass.get("rewards") instanceof JsonArray list) for (var e : list) {

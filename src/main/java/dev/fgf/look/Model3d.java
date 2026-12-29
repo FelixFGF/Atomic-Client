@@ -47,8 +47,14 @@ public final class Model3d {
 	}
 
 	public static Model3d get(String name) {
+		if (Emotes.pixel()) {
+			String px = name + "_px";
+			if (PIXEL.computeIfAbsent(px, n -> Model3d.class.getResource("/assets/atomic-client/models3d/" + n + ".fgm") != null)) name = px;
+		}
 		return CACHE.computeIfAbsent(name, Model3d::load);
 	}
+
+	private static final java.util.Map<String, Boolean> PIXEL = new java.util.concurrent.ConcurrentHashMap<>();
 
 	private static Model3d load(String name) {
 		try (var raw = Model3d.class.getResourceAsStream("/assets/atomic-client/models3d/" + name + ".fgm")) {

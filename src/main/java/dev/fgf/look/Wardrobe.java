@@ -35,7 +35,8 @@ public final class Wardrobe implements Page {
 		String[] all = new String[][]{Wear.HATS, Wear.WINGS, Wear.CAPES, Wear.BACKS, Wear.PETS}[tab];
 		int[] mine = java.util.stream.IntStream.range(0, all.length).filter(i -> (Wear.allowed(all[i]) || dev.fgf.social.Progress.rewardFor(all[i]) != null) && dev.fgf.core.Find.has(all[i] + " " + T.t(all[i]), find)).toArray(); // things of a rank only for people who have it
 		float fw = 210, lw = w - fw - 14, cw = (lw - 8) / 2, top = y + 56, area = h - 56;
-		u.line(Ui.id("wardrobe-find", 0), find, T.t("Search") + ": " + T.t(TABS[tab]), x, y + 27, lw, 21);
+		u.line(Ui.id("wardrobe-find", 0), find, T.t("Search") + ": " + T.t(TABS[tab]), x, y + 27, lw - 96, 21);
+		if (u.button("wardrobe-look", T.t(Emotes.pixel() ? "Pixel" : "Smooth"), x + lw - 90, y + 27, 90, 21, false)) Emotes.models().v = 1 - Emotes.models().v;
 		if (mine.length == 0) u.text(SdfFont.TEXT, T.t("Nothing found"), x, top + 6, 10, Theme.MUTED);
 		int now = part.worn(), show = now;
 		float off = u.scroll(Ui.id("wardrobe", tab), x, top, lw, area, (mine.length + 1) / 2 * 42);
@@ -45,14 +46,16 @@ public final class Wardrobe implements Page {
 			float cx = x + k % 2 * (cw + 8), cy = top + k / 2 * 42 - off;
 			if (u.over(cx, cy, cw, 36)) show = i;
 			var lock = Wear.allowed(all[i]) ? null : dev.fgf.social.Progress.rewardFor(all[i]);
-			if (u.button("wear-" + tab + "-" + i, T.t(all[i]), cx, cy, cw, 36, i == now) && lock == null) {
-				part.setEnabled(i > 0);
-				if (i > 0) part.kind.v = i - 1;
-			}
-			if (lock != null) { // dimmed, with the lock and what it takes
-				u.rect(cx, cy, cw, 36, Theme.R, 0xA0101119);
-				Icons.draw(u, "lock", cx + cw - 22, cy + 5, 12, Theme.MUTED);
-				u.right(SdfFont.TEXT, T.t("Tier") + " " + lock.tier() + (lock.premium() ? " +" : ""), cx + cw - 6, cy + 22, 8, Theme.MUTED);
+			if (lock == null) {
+				if (u.button("wear-" + tab + "-" + i, T.t(all[i]), cx, cy, cw, 36, i == now)) {
+					part.setEnabled(i > 0);
+					if (i > 0) part.kind.v = i - 1;
+				}
+			} else { // locked: its own tile with the lock and what it takes, nothing is drawn over a button
+				u.rect(cx, cy, cw, 36, 8, Theme.wash(0x0C));
+				Icons.draw(u, "lock", cx + 10, cy + 11, 14, Theme.MUTED);
+				u.text(SdfFont.BOLD, u.fit(SdfFont.BOLD, T.t(all[i]), 9.5f, cw - 100), cx + 32, cy + 7, 9.5f, Theme.MUTED);
+				u.text(SdfFont.TEXT, T.t("Tier") + " " + lock.tier() + (lock.premium() ? " + " + T.t("Premium") : ""), cx + 32, cy + 21, 8, Theme.MUTED);
 			}
 		}
 		u.endScissor();

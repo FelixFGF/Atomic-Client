@@ -52,7 +52,8 @@ public final class Figure {
 		s.boundingBoxWidth = 0.6f;
 		s.boundingBoxHeight = 1.8f;
 		s.bodyRot = 180 + turn + bodyYaw;
-		s.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - bodyYaw - turn), -50, 50);
+		// turned away from the viewer the head looks ahead: following the mouse from behind twisted the neck
+		s.yRot = Mth.clamp(Mth.wrapDegrees(headYaw - bodyYaw - turn), -50, 50) * Mth.clamp(1 - (Math.abs(Mth.wrapDegrees(turn)) - 60) / 60f, 0, 1);
 		s.xRot = Mth.clamp(headPitch, -28, 28);
 		if (armor) {
 			s.headEquipment = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET);

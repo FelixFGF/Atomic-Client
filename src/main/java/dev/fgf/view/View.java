@@ -174,11 +174,12 @@ public final class View {
 			super("fullbright", "Fullbright", Category.GENERAL, Cost.NONE, Risk.INFO, false, "Lights up caves and the night as bright as the day, whatever the time and place. Looks only, no effect on mobs or spawning.");
 		}
 
-		/** 0 while off. The darkness of the warden stays: it is part of the fight, not of the lighting. */
+		/** 0 while off. The darkness of the warden stays: Fullbright fades out with it and back in, at the pace of the effect, so nothing flashes. */
 		public static float strength() {
 			var p = Minecraft.getInstance().player;
-			if (fullbright == null || !fullbright.on() || p != null && p.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS)) return 0;
-			return fullbright.level.f() / 100;
+			if (fullbright == null || !fullbright.on()) return 0;
+			float dark = p == null ? 0 : p.getEffectBlendFactor(net.minecraft.world.effect.MobEffects.DARKNESS, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+			return fullbright.level.f() / 100 * Math.clamp(1 - dark, 0, 1);
 		}
 
 		/**

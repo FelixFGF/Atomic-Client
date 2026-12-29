@@ -1,0 +1,19 @@
+{
+  "name": "atomic-client-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Atomic Client Bot: Server-Setup, Modrinth-Updates, Bugreports, Tickets, Abstimmungen",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node src/selftest.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "discord.js": "^14.17.0",
+    "dotenv": "^16.4.5"
+  }
+}

@@ -343,7 +343,7 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 		} else if (o.back == 3) { // board, wheels outside
 			p.translate(0, -0.38f, 0.14f);
 			p.mulPose(Axis.ZP.rotationDegrees(35));
-			p.mulPose(Axis.XP.rotationDegrees(-90));
+			p.mulPose(Axis.XP.rotationDegrees(90));
 			p.scale(0.75f, -0.75f, 0.75f);
 			p.translate(0, -0.24f, 0);
 		}

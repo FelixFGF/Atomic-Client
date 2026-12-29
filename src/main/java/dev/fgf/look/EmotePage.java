@@ -41,7 +41,7 @@ public final class EmotePage implements Page {
 			u.center(SdfFont.BOLD, u.fit(SdfFont.BOLD, T.t(shown.name), 9, 112), x + w + 64, y + Math.min(h, 180) - 15, 9, Theme.TEXT);
 		}
 		boolean own = Emotes.sorted();
-		int cols = Math.max(2, (int) (w / 165)), col = 0;
+		int cols = Math.max(2, (int) (w / 104)), col = 0;
 		float cw = (w - (cols - 1) * 8 - 6) / cols, off = u.scroll(Ui.id("emote-list", 0), x, y, w, h, u.spring(Ui.id("emote-high", 0), h, false).target), cy = y - off;
 		String group = "";
 		u.scissor(x - 2, y - 2, w + 2, h + 2);
@@ -50,7 +50,7 @@ public final class EmotePage implements Page {
 			if (!dev.fgf.core.Find.has(e.name + " " + T.t(e.name) + " " + e.group + " " + T.t(e.group), find)) continue;
 			if (own) group = "-"; // the own order runs straight through, without headings
 			else if (!e.group.equals(group)) {
-				if (col > 0) cy += 36;
+				if (col > 0) cy += 78;
 				if (!group.isEmpty()) cy += 8;
 				col = 0;
 				group = e.group;
@@ -58,14 +58,24 @@ public final class EmotePage implements Page {
 				cy += 20;
 			}
 			float bx = x + col * (cw + 8);
-			if (u.mx >= bx && u.mx < bx + cw && u.my >= Math.max(cy, y) && u.my < Math.min(cy + 28, y + h)) shown = e;
-			if (u.button("emote-" + e.id, T.t(e.name), bx, cy, cw, 28, e.id.equals(Wear.own.emote))) {
-				Minecraft.getInstance().setScreen(null);
+			boolean over = u.mx >= bx && u.mx < bx + cw && u.my >= Math.max(cy, y) && u.my < Math.min(cy + 70, y + h);
+			if (over) shown = e;
+			var reward = dev.fgf.social.Progress.emoteFor(e.name);
+			boolean locked = Emotes.locked(e);
+			// a card with the picture of the dance, the name below
+			if (u.button("emote-" + e.id, "", bx, cy, cw, 70, e.id.equals(Wear.own.emote))) {
+				if (!locked) Minecraft.getInstance().setScreen(null);
 				Emotes.play(e.id);
 			}
+			if (!dev.fgf.ui.Art.draw(u, "emote/" + e.id, bx + (cw - 48) / 2, cy + 4, 48, locked ? 0x66FFFFFF : 0xFFFFFFFF)) dev.fgf.ui.Icons.draw(u, "play", bx + cw / 2 - 10, cy + 18, 20, Theme.MUTED);
+			if (locked) {
+				dev.fgf.ui.Icons.draw(u, "lock", bx + cw - 18, cy + 6, 11, Theme.MUTED);
+				u.text(SdfFont.TEXT, T.t("Tier") + " " + reward.tier(), bx + 6, cy + 6, 8, Theme.MUTED);
+			}
+			u.center(SdfFont.BOLD, u.fit(SdfFont.BOLD, T.t(e.name), 9, cw - 8), bx + cw / 2, cy + 56, 9, locked ? Theme.MUTED : Theme.TEXT);
 			if (++col == cols) {
 				col = 0;
-				cy += 36;
+				cy += 78;
 			}
 		}
 		u.endScissor();

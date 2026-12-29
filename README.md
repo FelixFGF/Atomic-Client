@@ -8,6 +8,13 @@ Free client-side Fabric mod for Minecraft 1.21.11. It changes how your game look
 
 ![Main menu](https://cdn.modrinth.com/data/pyjVtrA6/images/fe625b65ceaaf0c49323f2d228a503e3271478c7.jpg)
 
+## Also in the client
+
+- Update inside the game: when a newer version is on Modrinth, you can install it with one click. The file is downloaded from Modrinth only, checked, and swapped when the game closes.
+- Smooth or pixel look for every 3D model.
+- Five big emotes and six new dances.
+- Atomic Journey with claimable rewards, and Discord account linking.
+
 ## Video
 
 [![Showcase video](https://img.youtube.com/vi/R1tq_tdXAow/maxresdefault.jpg)](https://youtu.be/R1tq_tdXAow)

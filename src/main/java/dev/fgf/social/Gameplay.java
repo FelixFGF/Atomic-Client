@@ -39,6 +39,7 @@ public final class Gameplay {
 		if (v.isDeadOrDying() || v.isRemoved() && v.getHealth() <= 0) {
 			victim = null;
 			int xp = worth(v);
+			if (xp > 0) Quests.kill();
 			if (xp > 0 && Relay.connected()) {
 				Relay.module.send("XP", "kill", xp);
 				Progress.refreshSoon();

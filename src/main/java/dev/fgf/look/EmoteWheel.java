@@ -72,8 +72,14 @@ public final class EmoteWheel extends FgfScreen {
 			float grow = live ? ui.follow(Ui.id("wheel", i), on ? 1 : 0, true) : 0, size = 0.7f + 0.3f * show, w = (112 + 10 * grow) * size, h = (40 + 5 * grow) * size, mx = cx + (float) Math.cos(a) * r * 1.25f, y = cy + (float) Math.sin(a) * r - h / 2;
 			ui.rect(mx - w / 2, y, w, h, Theme.R, on ? Theme.accent : Theme.glass(0xE6));
 			int c = on ? Theme.on(Theme.accent) : Theme.TEXT;
-			ui.center(SdfFont.BOLD, ui.fit(SdfFont.BOLD, T.t(e.name), 9.5f * size, w - 12), mx, y + h / 2 - 11 * size, 9.5f * size, c);
-			ui.center(SdfFont.TEXT, T.t(e.group), mx, y + h / 2 + 3 * size, 7.5f * size, Theme.alpha(c, 0.7f));
+			// the picture of the dance left of its name; without a picture the group stands below as before
+			float art = h - 6;
+			boolean locked = Emotes.locked(e);
+			if (locked) dev.fgf.ui.Icons.draw(ui, "lock", mx + w / 2 - 13, y + 3, 10, Theme.alpha(c, 0.7f));
+			boolean pictured = dev.fgf.ui.Art.draw(ui, "emote/" + e.id, mx - w / 2 + 3, y + 3, art, locked ? 0x66FFFFFF : 0xFFFFFFFF);
+			float tx = pictured ? mx + art / 2 : mx, room = pictured ? w - art - 12 : w - 12;
+			ui.center(SdfFont.BOLD, ui.fit(SdfFont.BOLD, T.t(e.name), 9.5f * size, room), tx, y + h / 2 - 11 * size, 9.5f * size, c);
+			ui.center(SdfFont.TEXT, ui.fit(SdfFont.TEXT, T.t(e.group), 7.5f * size, room), tx, y + h / 2 + 3 * size, 7.5f * size, Theme.alpha(c, 0.7f));
 		}
 		ui.alpha = all;
 	}

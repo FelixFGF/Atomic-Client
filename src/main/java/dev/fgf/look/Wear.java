@@ -138,9 +138,9 @@ public final class Wear {
 	public static void tick() {
 		Catalog.tick();
 		own.hat = allowed(HATS[hat.worn()]) ? hat.worn() : 0;
-		own.wings = wings.worn();
-		own.back = back.worn();
-		own.pet = pet.worn();
+		own.wings = allowed(WINGS[wings.worn()]) ? wings.worn() : 0;
+		own.back = allowed(BACKS[back.worn()]) ? back.worn() : 0;
+		own.pet = allowed(PETS[pet.worn()]) ? pet.worn() : 0;
 		own.cape = allowed(CAPES[cape.worn()]) ? cape.worn() : 0;
 		own.hatSize = hat.scale();
 		own.wingSize = wings.scale();

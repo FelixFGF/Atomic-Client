@@ -294,20 +294,53 @@ public final class Modrinth {
 		return null;
 	}
 
-	/** Newer version of this client, or null. */
-	public static String update() {
+	public record Release(String version, String url, String file, String sha512, long size) {
+	}
+
+	/** The newest release of this client on Modrinth if it is newer than the running one, else null. */
+	public static Release latest() {
 		if (!Permission.UPDATES.granted()) return null;
 		try {
-			JsonArray all = json("project/pyjVtrA6/version").getAsJsonArray();
+			JsonArray all = json("project/pyjVtrA6/version?game_versions=" + enc("[\"" + GAME + "\"]")).getAsJsonArray();
 			if (all.isEmpty()) return null;
-			String newest = all.get(0).getAsJsonObject().get("version_number").getAsString();
+			JsonObject v = all.get(0).getAsJsonObject();
+			String newest = v.get("version_number").getAsString();
 			var own = FabricLoader.getInstance().getModContainer("atomic-client").orElseThrow().getMetadata().getVersion();
-			return net.fabricmc.loader.api.Version.parse(newest).compareTo(own) > 0 ? newest : null;
+			if (net.fabricmc.loader.api.Version.parse(newest).compareTo(own) <= 0) return null;
+			JsonObject f = v.getAsJsonArray("files").get(0).getAsJsonObject();
+			for (JsonElement e : v.getAsJsonArray("files")) if (e.getAsJsonObject().get("primary").getAsBoolean()) f = e.getAsJsonObject();
+			return new Release(newest, f.get("url").getAsString(), f.get("filename").getAsString(), f.getAsJsonObject("hashes").get("sha512").getAsString(), f.get("size").getAsLong());
 		} catch (IOException | RuntimeException | net.fabricmc.loader.api.VersionParsingException e) {
 			return null;
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			return null;
 		}
+	}
+
+	/** Puts the new jar beside the running one. It only counts with the right checksum; the old jar leaves after the game closed. */
+	public static void install(Release r, java.util.function.LongConsumer loaded) throws IOException, InterruptedException {
+		Path own = FabricLoader.getInstance().getModContainer("atomic-client").orElseThrow().getOrigin().getPaths().getFirst();
+		if (!Files.isRegularFile(own) || !own.toString().endsWith(".jar")) throw new IOException("This copy does not run from a jar in the mods folder");
+		if (!r.url().startsWith("https://cdn.modrinth.com/") || !r.file().matches("[A-Za-z0-9._+-]+\\.jar")) throw new IOException("Modrinth sent an unexpected file");
+		Path target = own.resolveSibling(r.file()), part = own.resolveSibling(r.file() + ".part");
+		if (target.equals(own)) throw new IOException("The new file has the name of the running one");
+		HttpResponse<InputStream> res = HTTP.send(request(URI.create(r.url())), HttpResponse.BodyHandlers.ofInputStream());
+		if (res.statusCode() != 200) throw new IOException("modrinth.com answered " + res.statusCode());
+		try (InputStream in = res.body(); var out = Files.newOutputStream(part)) {
+			byte[] b = new byte[1 << 16];
+			long total = 0;
+			for (int n; (n = in.read(b)) > 0; ) {
+				if ((total += n) > LIMIT) throw new IOException("File too large");
+				out.write(b, 0, n);
+				loaded.accept(total);
+			}
+		}
+		if (!sha512(part).equalsIgnoreCase(r.sha512())) {
+			Files.delete(part);
+			throw new IOException("Download damaged, nothing was changed");
+		}
+		Files.move(part, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		Swap.replaceSelf(own, target);
 	}
 }

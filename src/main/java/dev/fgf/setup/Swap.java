@@ -29,6 +29,8 @@ public final class Swap {
 	/** Changes that are done on the disk but not in the running game. */
 	private static final Set<Path> DONE = new LinkedHashSet<>();
 	static boolean handed;
+	/** After an update the helpers must run from the new jar, the old one has to be free to move. */
+	private static Path next;
 
 	private Swap() {
 	}
@@ -48,6 +50,11 @@ public final class Swap {
 		String n = file.getFileName().toString();
 		if (WAITING.remove(file) != null) return; // changed their mind
 		plan(file, file.resolveSibling(n.endsWith(OFF) ? n.substring(0, n.length() - OFF.length()) : n + OFF));
+	}
+
+	static synchronized void replaceSelf(Path own, Path fresh) {
+		next = fresh;
+		WAITING.put(own, old(own)); // never while the game runs: it still loads classes from this jar
 	}
 
 	static synchronized void added(Path file) {
@@ -107,6 +114,7 @@ public final class Swap {
 
 	/** Where the classes of this client are, for a helper process. */
 	static String home() {
+		if (next != null) return next.toString();
 		return String.join(java.io.File.pathSeparator, FabricLoader.getInstance().getModContainer(FgfClient.ID).orElseThrow().getOrigin().getPaths().stream().map(Path::toString).toList());
 	}
 

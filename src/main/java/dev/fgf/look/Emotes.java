@@ -33,6 +33,17 @@ public final class Emotes extends Module {
 	private final KeyMapping key = FgfClient.key("emotes", GLFW.GLFW_KEY_G);
 	private final Setting.Choice orbit = choice("orbit", "Circles around cars", 0, "By season", "Nothing", "Atomic icons", "Ornaments", "Presents", "Snowflakes", "Notes");
 	private final Setting.Num bounce = num("bounce", "Bounce height", 0.55, 0, 1.4, 0.05, " blocks");
+	/** Both looks of every 3D model are shipped, each player picks what they like better. */
+	final Setting.Choice models = choice("models", "3D models look", 0, "Smooth", "Pixel");
+
+	public static boolean pixel() {
+		return module != null && models().v == 1;
+	}
+
+	public static Setting.Choice models() {
+		return module.models;
+	}
+
 	private final Setting.Choice tempo = choice("tempo", "Dances move on", 0, "Automatic", "Every beat", "Every second beat");
 	private final Setting.Bool ownPaint = bool("own_paint", "Own car colour", false);
 	private final Setting.Color paint = color("paint", "Car colour", 0xFF8876F2);
@@ -58,12 +69,24 @@ public final class Emotes extends Module {
 	/** What can be chosen by hand. The New Year scene belongs to midnight alone. */
 	public static List<Emote> choice() {
 		if (CHOICE.isEmpty()) {
-			for (Emote e : ALL) if (!e.id.equals(Crown.ID)) CHOICE.add(e);
+			for (Emote e : ALL) if (!e.id.equals(Crown.ID) || dev.fgf.social.Progress.owns("emote." + NEW_YEAR)) CHOICE.add(e);
 			var order = dev.fgf.core.Config.list("emote_order").asList().stream().map(j -> j.getAsString()).toList();
+			// the showpieces lead, then the dances, the vehicles come last; a stable sort keeps the rest as it was
+			CHOICE.sort(java.util.Comparator.comparingInt(Emotes::rank));
 			// the own order first, emotes that are newer than it stay behind in their usual order
 			CHOICE.sort(java.util.Comparator.comparingInt(e -> order.contains(e.id) ? order.indexOf(e.id) : order.size()));
 		}
 		return CHOICE;
+	}
+
+	private static int rank(Emote e) {
+		int at = List.of("Ultimate", Showcase.GROUP, "Dances", "Show", "New Year", "Christmas", "Moods").indexOf(e.group);
+		return at >= 0 ? at : e.group.equals("Rides") ? 100 : 50;
+	}
+
+	/** The list is made again the next time it is asked for. */
+	public static void rebuild() {
+		CHOICE.clear();
 	}
 
 	/** Two emotes change places, in the list and on the wheel. All other places stay. */
@@ -93,10 +116,15 @@ public final class Emotes extends Module {
 	private static boolean midnight;
 
 	public static void play(String id) {
-		if (id.equals(Crown.ID) && !(midnight && dev.fgf.view.Midnight.allowed())) return;
+		if (id.equals(Crown.ID) && !(midnight && dev.fgf.view.Midnight.allowed() || dev.fgf.social.Progress.owns("emote." + NEW_YEAR))) return;
 		var mc = Minecraft.getInstance();
 		Emote e = get(id);
 		if (e == null || mc.player == null || !module.on()) return;
+		var reward = dev.fgf.social.Progress.emoteFor(e.name);
+		if (locked(e)) { // a dance of the Atomic Journey, not claimed yet
+			dev.fgf.ui.Toasts.info(dev.fgf.core.T.t("Atomic Journey tier") + " " + reward.tier() + ": " + dev.fgf.core.T.t(e.name));
+			return;
+		}
 		Wear.own.emote = id;
 		Wear.own.since = System.nanoTime();
 		Wear.own.yaw = mc.player.getYRot();
@@ -107,8 +135,17 @@ public final class Emotes extends Module {
 		else if (mc.options.getCameraType().isFirstPerson()) mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 	}
 
-	/** The New Year event plays for everybody, also with the emotes switched off. */
+	private static final String NEW_YEAR = "Crown of Midnight";
+
+	static boolean locked(Emote e) {
+		var reward = dev.fgf.social.Progress.emoteFor(e.name);
+		return reward != null && !dev.fgf.social.Progress.owned(reward);
+	}
+
+	/** The New Year event plays for everybody, also with the emotes switched off. Being there unlocks it for good. */
 	public static void live() {
+		dev.fgf.social.Progress.earn("emote." + NEW_YEAR);
+		CHOICE.clear();
 		boolean on = module.on();
 		if (!on) module.setEnabled(true);
 		midnight = true;
@@ -186,9 +223,11 @@ public final class Emotes extends Module {
 			double p = Beat.dance(); // runs on without jumps when the beat gets lost or the song changes
 			pos = p;
 			frac = (float) (p - Math.floor(p));
-			hop = 4 * frac * (1 - frac); // on the ground exactly on the beat
+			float up = (float) Math.sin(Math.PI * frac);
+			hop = up * up; // on the ground exactly on the beat, leaving and landing softly
 			sway = (float) Math.cos(Math.PI * p); // left, right, one side per beat
-			hit = (float) Math.exp(-6 * frac);
+			float ease = Math.min(1, frac / 0.14f);
+			hit = (float) Math.exp(-6 * frac) * ease * ease * (3 - 2 * ease); // rises over a moment instead of jumping
 		}
 
 		/** 0..1 smooth start. */
@@ -392,6 +431,7 @@ public final class Emotes extends Module {
 
 	static {
 		ALL.add(new Finale.Act());
+		Showcase.register();
 		ALL.add(new Ride("royale", "Royale limousine", "royale", 1.04f, -1.62f, 0, 3.7f));
 		ALL.add(new Ride("comet", "Comet sports car", "comet", 1.17f, 0.18f, 0, 3.4f));
 		ALL.add(new Ride("titan", "Titan off-roader", "titan", 1.33f, -1.25f, 0, 3.5f));
@@ -452,6 +492,66 @@ public final class Emotes extends Module {
 			float e = v.frac * v.frac * (3 - 2 * v.frac);
 			p.mulPose(Axis.YP.rotationDegrees((float) (Math.floorMod((long) Math.floor(v.pos), 2L) + e) * 180));
 			p.translate(0, 0.12f * v.hop, 0);
+		}, null);
+		// free-running dances: smooth curves over time, no steps, so nothing stutters whether music plays or not
+		make("orbit_step", "Orbit step", dance, 0, (m, v) -> {
+			float a = v.t * 3.2f;
+			arm(m.rightArm, -1.35f + 0.55f * Mth.sin(a), 0, 0.55f + 0.45f * Mth.cos(a));
+			arm(m.leftArm, -1.35f + 0.55f * Mth.sin(a + Mth.PI), 0, -0.55f - 0.45f * Mth.cos(a + Mth.PI));
+			m.rightLeg.setRotation(0.28f * Mth.sin(a), 0, 0.10f);
+			m.leftLeg.setRotation(-0.28f * Mth.sin(a), 0, -0.10f);
+			m.head.zRot = 0.14f * Mth.sin(a * 0.5f);
+		}, (p, v) -> {
+			p.translate(0.10f * Mth.sin(v.t * 1.6f), 0.05f * (0.5f - 0.5f * Mth.cos(v.t * 6.4f)), 0);
+			p.mulPose(Axis.YP.rotationDegrees(28 * Mth.sin(v.t * 1.6f)));
+		}, null);
+		make("liquid_wave", "Liquid wave", dance, 0, (m, v) -> {
+			float a = v.t * 4;
+			arm(m.rightArm, -0.15f * Mth.sin(a + 1), 0, 1.45f + 0.45f * Mth.sin(a));
+			arm(m.leftArm, -0.15f * Mth.sin(a - 1), 0, -1.45f + 0.45f * Mth.sin(a - 1.9f));
+			m.head.zRot = 0.18f * Mth.sin(a - 0.9f);
+			m.body.zRot = 0.05f * Mth.sin(a - 1);
+		}, (p, v) -> p.translate(0, -0.04f * (0.5f - 0.5f * Mth.cos(v.t * 8)), 0), null);
+		make("night_glide", "Night glide", dance, 0, (m, v) -> {
+			float a = v.t * 3.6f, s = Mth.sin(a);
+			m.rightLeg.setRotation(0.55f * s, 0, 0);
+			m.leftLeg.setRotation(-0.55f * s, 0, 0);
+			arm(m.rightArm, -0.5f * s, 0, 0.18f);
+			arm(m.leftArm, 0.5f * s, 0, -0.18f);
+			m.head.xRot = 0.12f + 0.08f * Mth.sin(a * 2);
+			m.body.xRot = 0.06f;
+		}, (p, v) -> p.translate(0, 0, 0.30f * Mth.sin(v.t * 0.9f)), null);
+		make("quick_shuffle", "Quick shuffle", dance, 0, (m, v) -> {
+			float a = v.t * 7.5f, s = Mth.sin(a), c = Mth.cos(a);
+			m.rightLeg.setRotation(0.6f * Math.max(0, s), 0, 0.12f + 0.2f * c);
+			m.leftLeg.setRotation(0.6f * Math.max(0, -s), 0, -0.12f + 0.2f * c);
+			arm(m.rightArm, -0.9f - 0.5f * s, -0.3f, 0.2f);
+			arm(m.leftArm, -0.9f + 0.5f * s, 0.3f, -0.2f);
+		}, (p, v) -> {
+			p.translate(0, 0.09f * Math.abs(Mth.sin(v.t * 7.5f)), 0);
+			p.mulPose(Axis.YP.rotationDegrees(14 * Mth.sin(v.t * 3.75f)));
+		}, null);
+		make("victory_lap", "Victory lap", dance, 0, (m, v) -> {
+			float a = v.t * 2.6f;
+			arm(m.rightArm, -2.95f, 0, -0.35f - 0.25f * Mth.sin(a * 3));
+			arm(m.leftArm, -2.95f, 0, 0.35f + 0.25f * Mth.sin(a * 3));
+			m.head.xRot = -0.25f;
+			m.rightLeg.xRot = 0.2f * Mth.sin(a * 2);
+			m.leftLeg.xRot = -0.2f * Mth.sin(a * 2);
+		}, (p, v) -> {
+			float jump = Mth.sin(v.t * 2.6f);
+			p.translate(0, 0.35f * jump * jump, 0);
+			p.mulPose(Axis.YP.rotationDegrees(v.t * 150));
+		}, null);
+		make("lazy_sway", "Lazy sway", dance, 0, (m, v) -> {
+			float a = v.t * 2.1f;
+			arm(m.rightArm, -0.35f * Mth.sin(a), 0, 0.16f + 0.10f * Mth.sin(a * 2));
+			arm(m.leftArm, 0.35f * Mth.sin(a), 0, -0.16f - 0.10f * Mth.sin(a * 2));
+			m.head.zRot = 0.20f * Mth.sin(a);
+			m.head.yRot = 0.20f * Mth.sin(a * 0.5f);
+		}, (p, v) -> {
+			p.translate(0.09f * Mth.sin(v.t * 2.1f), 0, 0);
+			p.mulPose(Axis.ZP.rotationDegrees(4 * Mth.sin(v.t * 2.1f)));
 		}, null);
 		make("headbang", "Headbang", dance, 0, (m, v) -> {
 			m.head.xRot = 0.75f * v.hit - 0.25f;

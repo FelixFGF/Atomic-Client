@@ -1,4 +1,5 @@
 // Runs worker.js on this computer for the tests, without Cloudflare: node local.mjs [port]. Listens on 127.0.0.1 only and does not check accounts.
+import { timingSafeEqual as nodeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -19,7 +20,8 @@ const db = new DatabaseSync(':memory:'), sql = { exec(q, ...p) { const l = db.pr
 let alarm = null;
 const pictures = new Pictures({ storage: { sql, transactionSync: f => f(), getAlarm: async () => alarm, setAlarm: async t => { alarm = t; } } });
 const kept = new Map(), storage = { get: async k => kept.get(k), put: async (k, v) => { for (const [a, b] of typeof k === 'string' ? [[k, v]] : Object.entries(k)) kept.set(a, b); }, transaction: f => f(storage) };
-const env = { LOGIN: 'off' }, hub = new Hub({ storage, blockConcurrencyWhile: f => f() }, env);
+crypto.subtle.timingSafeEqual ??= nodeEqual; // only the Workers runtime has it
+const env = { LOGIN: 'off', CREATOR_SECRET: 'local-test-secret' }, hub = new Hub({ storage, blockConcurrencyWhile: f => f() }, env);
 env.HUB = { idFromName: n => n, get: () => hub };
 env.PICTURES = { idFromName: n => n, get: () => ({ fetch: (u, i) => pictures.fetch(new Request(u, i)) }) };
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', png: 'image/png', jpg: 'image/jpeg' };

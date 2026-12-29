@@ -48,6 +48,7 @@ public final class MenuScreen extends FgfScreen {
 	public static Screen replace(Screen next) {
 		var mc = net.minecraft.client.Minecraft.getInstance();
 		next = PauseMenu.replace(next);
+		if (next != null && next == vanilla) return next;
 		if (Scenes.module == null || !Scenes.module.on() || !Scenes.module.title.v) return next;
 		boolean title = next instanceof TitleScreen || next == null && mc.level == null && mc.screen != null && seen;
 		// the game opens its own lists after leaving a server or a world, ours stand in the menu
@@ -163,11 +164,12 @@ public final class MenuScreen extends FgfScreen {
 		scene(x, live);
 		extras(live);
 		icons(live);
-		String newer = dev.fgf.social.UpdateCheck.newer();
+		var newer = dev.fgf.social.UpdateCheck.newer();
+		if (live && dev.fgf.social.UpdateCheck.ask()) net.minecraft.client.Minecraft.getInstance().setScreen(new UpdateScreen(this, newer));
 		if (newer != null) {
-			String say = T.t("Update available") + " " + newer;
+			String say = T.t("Update available") + " " + newer.version();
 			float uw = ui.width(SdfFont.BOLD, say, 9.5f) + 30;
-			if (ui.button(Ui.id("title-update", 0), say, "download", vw - 20 - uw, vh - 48, uw, 24, true) && live) dev.fgf.social.Links.open(this, dev.fgf.social.Links.MODRINTH);
+			if (ui.button(Ui.id("title-update", 0), say, "download", vw - 20 - uw, vh - 48, uw, 24, true) && live) net.minecraft.client.Minecraft.getInstance().setScreen(new UpdateScreen(this, newer));
 		}
 		float fw = Math.min(300, vw * 0.32f), fh = vh * 0.84f, fx = vw - fw - vw * 0.07f, fy = vh * 0.13f;
 		boolean over = ui.over(fx, fy, fw, fh - 30);
@@ -228,17 +230,19 @@ public final class MenuScreen extends FgfScreen {
 		extras = ModButtons.of(net.minecraft.client.gui.screens.TitleScreen::new, width, height);
 	}
 
-	/** What other mods would have added to the title screen of the game. */
+	/** The game's own title screen, asked for by the button below: there the buttons of other mods are real ones. */
+	private static Screen vanilla;
+
 	private void extras(boolean live) {
-		float right = vw - 20, y = 52;
-		for (var e : extras) {
-			float w = Math.min(130, ui.width(SdfFont.TEXT, e.name(), 9) + 34);
-			if (right - w < vw * 0.45f) {
-				right = vw - 20;
-				y += 27;
-			}
-			if (ui.button(Ui.id("mod-button" + e.name(), 0), ui.fit(SdfFont.TEXT, e.name(), 9, w - 30), "box", right - w, y, w, 21, false) && live) e.press().run();
-			right -= w + 6;
+		if (extras.isEmpty()) return;
+		if (ui.button(Ui.id("mod-menus", 0), T.t("Mod menus"), "box", vw - 150, 52, 130, 21, false) && live) {
+			var mc = net.minecraft.client.Minecraft.getInstance();
+			vanilla = new net.minecraft.client.gui.screens.TitleScreen();
+			mc.setScreen(vanilla);
+			net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(vanilla).add(net.minecraft.client.gui.components.Button.builder(net.minecraft.network.chat.Component.literal(T.t("Back to Atomic")), back -> {
+				vanilla = null;
+				mc.setScreen(new MenuScreen());
+			}).bounds(4, 4, 110, 20).build());
 		}
 	}
 
@@ -273,17 +277,15 @@ public final class MenuScreen extends FgfScreen {
 		ui.rect(x, y, w, 26, 13, 0x8C101119);
 		ui.circle(x + 14, y + 13, 3.2f, Theme.GOOD);
 		ui.text(SdfFont.BOLD, name, x + 24, y + 7, 10, 0xFFFFFFFF);
-		String[][] all = {{"social", "Friends"}, {"image", "Screenshots"}, {"clip", "Clips"}, {"download", "Mod browser"}, {"bell", "Messages"}, {"star", "Battle Pass"}, {"link", "Discord"}};
+		// only what the big list on the left does not already offer
+		String[][] all = {{"image", "Screenshots and clips"}, {"bell", "Messages"}, {"star", "Atomic Journey"}, {"link", "Discord"}};
 		for (int i = all.length - 1; i >= 0; i--) {
 			x -= 31;
 			if (!ui.iconButton("menu-" + all[i][1], all[i][0], x, y + 1, 24, T.t(all[i][1]), false) || !live) continue;
 			switch (i) {
-				case 0 -> open(OverlayScreen.at(this, Category.SOCIAL, "Friends"));
-				case 1 -> open(OverlayScreen.at(this, Category.GENERAL, "Pictures"));
-				case 2 -> open(OverlayScreen.at(this, Category.GENERAL, "Clips"));
-				case 3 -> open(OverlayScreen.at(this, Category.GENERAL, "Mods"));
-				case 4 -> open(OverlayScreen.at(this, Category.GENERAL, "Messages"));
-				case 5 -> open(OverlayScreen.at(this, Category.COSMETICS, "Battle Pass"));
+				case 0 -> open(OverlayScreen.at(this, Category.GENERAL, "Pictures"));
+				case 1 -> open(OverlayScreen.at(this, Category.GENERAL, "Messages"));
+				case 2 -> open(OverlayScreen.at(this, Category.COSMETICS, "Atomic Journey"));
 				default -> dev.fgf.social.Links.open(this, dev.fgf.social.Links.DISCORD);
 			}
 		}

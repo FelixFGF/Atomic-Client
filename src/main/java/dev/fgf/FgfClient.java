@@ -131,6 +131,7 @@ public final class FgfClient implements ClientModInitializer {
 		dev.fgf.social.Gameplay.register();
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Wardrobe());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.ui.BattlePassPage());
+		OverlayScreen.page(Category.COSMETICS, new dev.fgf.ui.QuestPage());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Skins());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Looks());
 		OverlayScreen.page(Category.COSMETICS, new EmotePage());
@@ -177,10 +178,7 @@ public final class FgfClient implements ClientModInitializer {
 		dev.fgf.setup.Shaders.init();
 		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
 			T.load();
-			dev.fgf.setup.Modrinth.POOL.submit(() -> {
-				String v = dev.fgf.setup.Modrinth.update(); // null without permission
-				if (v != null) mc.execute(() -> dev.fgf.ui.Toasts.info(T.t("A newer Atomic Client is on Modrinth") + ": " + v));
-			});
+			dev.fgf.social.UpdateCheck.newer(); // asks while the game still loads, the title screen shows the answer
 		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
 			dev.fgf.social.Host.stop();
@@ -218,6 +216,7 @@ public final class FgfClient implements ClientModInitializer {
 		Modules.tick();
 		dev.fgf.social.Progress.tick();
 		dev.fgf.social.Gameplay.tick();
+		dev.fgf.social.Quests.tick();
 		Wear.tick();
 	}
 }
