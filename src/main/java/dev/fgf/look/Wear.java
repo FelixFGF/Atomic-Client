@@ -58,6 +58,7 @@ public final class Wear {
 	}
 
 	public static boolean allowed(String thing) {
+		if (!dev.fgf.social.Progress.unlocked(thing)) return false; // a reward of the pass whose tier is not reached
 		var remote = Catalog.cape(thing);
 		if (remote != null) return remote.allowed();
 		int need = NEEDS.getOrDefault(thing, 0);

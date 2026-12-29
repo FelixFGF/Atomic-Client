@@ -146,6 +146,8 @@ final class ChatPlayers {
 		var tiers = dev.fgf.social.Tiers.all(id);
 		if (tiers.isEmpty()) DRAW.text(SdfFont.TEXT, T.t(dev.fgf.core.Permission.TIERS.granted() ? "No tiers known" : "Tiers are not allowed"), x + 8, y + 38, 7, Theme.MUTED);
 		boolean creator = dev.fgf.social.Creators.handle(card.getProfile().name()) != null;
+		int lvl = dev.fgf.social.Progress.levelOf(card.getProfile().name());
+		if (lvl > 0) DRAW.text(SdfFont.BOLD, T.t("Level") + " " + lvl, x + 34, y + 29, 7.5f, 0xFF00C8FF);
 		if (creator) DRAW.text(SdfFont.BOLD, T.t("Creator"), x + CW - 8 - DRAW.width(SdfFont.BOLD, T.t("Creator"), 7), y + 22, 7, 0xFFFF9F4A);
 		for (int i = 0; i < Math.min(creator ? 5 : 6, tiers.size()); i++) DRAW.text(SdfFont.TEXT, tiers.get(i), x + 8, y + 38 + i * 10, 7.5f, Theme.TEXT);
 		String[] list = actions();

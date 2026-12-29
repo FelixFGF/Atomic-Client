@@ -70,6 +70,21 @@ public final class Catalog {
 		t.start();
 	}
 
+	/** The rewards of the battle pass: {"pass":{"rewards":[{"tier":5,"track":"free","type":"cape","name":"Nebula"}]}}. */
+	private static void rewards(JsonObject root) {
+		var out = new ArrayList<dev.fgf.social.Progress.Reward>();
+		if (root.get("pass") instanceof JsonObject pass && pass.get("rewards") instanceof JsonArray list) for (var e : list) {
+			if (out.size() >= 200 || !(e instanceof JsonObject o)) continue;
+			try {
+				String type = o.get("type").getAsString(), name = o.get("name").getAsString();
+				if (NAME.matcher(name).matches() && type.matches("[a-z]{3,10}")) out.add(new dev.fgf.social.Progress.Reward(Math.clamp(o.get("tier").getAsInt(), 1, 50), o.has("track") && o.get("track").getAsString().equals("premium"), type, name));
+			} catch (RuntimeException bad) {
+				// skipped
+			}
+		}
+		dev.fgf.social.Progress.setRewards(out);
+	}
+
 	public static Cape cape(String name) {
 		return BY_NAME.get(name);
 	}
@@ -96,7 +111,9 @@ public final class Catalog {
 			}
 		}
 		if (text == null) return;
-		JsonArray list = JsonParser.parseString(text).getAsJsonObject().getAsJsonArray("capes");
+		JsonObject root = JsonParser.parseString(text).getAsJsonObject();
+		rewards(root);
+		JsonArray list = root.getAsJsonArray("capes");
 		List<Cape> capes = new ArrayList<>();
 		for (var e : list) {
 			if (capes.size() >= 200 || !(e instanceof JsonObject o)) continue;

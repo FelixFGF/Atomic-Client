@@ -128,7 +128,9 @@ public final class FgfClient implements ClientModInitializer {
 		OverlayScreen.page(Category.HUD, new HudPage());
 		OverlayScreen.page(Category.HUD, new Waypoints.Editor());
 		OverlayScreen.page(Category.MODULES, new Items.Editor());
+		dev.fgf.social.Gameplay.register();
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Wardrobe());
+		OverlayScreen.page(Category.COSMETICS, new dev.fgf.ui.BattlePassPage());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Skins());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Looks());
 		OverlayScreen.page(Category.COSMETICS, new EmotePage());
@@ -214,6 +216,8 @@ public final class FgfClient implements ClientModInitializer {
 		}
 		dev.fgf.core.AtomicCommand.tick();
 		Modules.tick();
+		dev.fgf.social.Progress.tick();
+		dev.fgf.social.Gameplay.tick();
 		Wear.tick();
 	}
 }

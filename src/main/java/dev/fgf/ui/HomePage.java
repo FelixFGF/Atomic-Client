@@ -73,7 +73,8 @@ public final class HomePage implements Page {
 		float cy = y - off;
 		long on = Modules.all().stream().filter(Module::enabled).count();
 		u.text(SdfFont.BOLD, T.t("%s of %s functions are on").formatted(on, Modules.all().size()), x, cy + 2, 11, Theme.TEXT);
-		u.right(SdfFont.TEXT, T.t("Profile") + ": " + dev.fgf.core.Config.profile(), x + inner, cy + 4, 8.6f, Theme.MUTED);
+		u.right(SdfFont.TEXT, T.t("Profile") + ": " + dev.fgf.core.Config.profile(), x + inner - 78, cy + 4, 8.6f, Theme.MUTED);
+		if (u.button(Ui.id("home-discord", 0), "Discord", "link", x + inner - 72, cy - 2, 72, 20, false)) dev.fgf.social.Links.open(net.minecraft.client.Minecraft.getInstance().screen, dev.fgf.social.Links.DISCORD);
 		u.text(SdfFont.TEXT, T.t("Everything the client can do, one click away."), x, cy + 17, 8.6f, Theme.MUTED);
 		cy += 34;
 		cy = chips(u, "Favourites", mine, x, cy, inner);

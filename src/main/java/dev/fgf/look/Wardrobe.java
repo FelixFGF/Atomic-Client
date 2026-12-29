@@ -3,6 +3,7 @@ package dev.fgf.look;
 import dev.fgf.core.T;
 import dev.fgf.menu.Figure;
 import dev.fgf.ui.FgfScreen;
+import dev.fgf.ui.Icons;
 import dev.fgf.ui.Page;
 import dev.fgf.ui.SdfFont;
 import dev.fgf.ui.Theme;
@@ -32,7 +33,7 @@ public final class Wardrobe implements Page {
 		for (int i = 0; i < TABS.length; i++) if (u.button("wardrobe-tab" + i, T.t(TABS[i]), x + i * tw, y - 2, tw - 5, 22, tab == i)) tab = i;
 		Wear.Part part = new Wear.Part[]{Wear.hat, Wear.wings, Wear.cape, Wear.back, Wear.pet}[tab];
 		String[] all = new String[][]{Wear.HATS, Wear.WINGS, Wear.CAPES, Wear.BACKS, Wear.PETS}[tab];
-		int[] mine = java.util.stream.IntStream.range(0, all.length).filter(i -> Wear.allowed(all[i]) && dev.fgf.core.Find.has(all[i] + " " + T.t(all[i]), find)).toArray(); // things of a rank only for people who have it
+		int[] mine = java.util.stream.IntStream.range(0, all.length).filter(i -> (Wear.allowed(all[i]) || dev.fgf.social.Progress.rewardFor(all[i]) != null) && dev.fgf.core.Find.has(all[i] + " " + T.t(all[i]), find)).toArray(); // things of a rank only for people who have it
 		float fw = 210, lw = w - fw - 14, cw = (lw - 8) / 2, top = y + 56, area = h - 56;
 		u.line(Ui.id("wardrobe-find", 0), find, T.t("Search") + ": " + T.t(TABS[tab]), x, y + 27, lw, 21);
 		if (mine.length == 0) u.text(SdfFont.TEXT, T.t("Nothing found"), x, top + 6, 10, Theme.MUTED);
@@ -43,9 +44,15 @@ public final class Wardrobe implements Page {
 			int i = mine[k];
 			float cx = x + k % 2 * (cw + 8), cy = top + k / 2 * 42 - off;
 			if (u.over(cx, cy, cw, 36)) show = i;
-			if (u.button("wear-" + tab + "-" + i, T.t(all[i]), cx, cy, cw, 36, i == now)) {
+			var lock = Wear.allowed(all[i]) ? null : dev.fgf.social.Progress.rewardFor(all[i]);
+			if (u.button("wear-" + tab + "-" + i, T.t(all[i]), cx, cy, cw, 36, i == now) && lock == null) {
 				part.setEnabled(i > 0);
 				if (i > 0) part.kind.v = i - 1;
+			}
+			if (lock != null) { // dimmed, with the lock and what it takes
+				u.rect(cx, cy, cw, 36, Theme.R, 0xA0101119);
+				Icons.draw(u, "lock", cx + cw - 22, cy + 5, 12, Theme.MUTED);
+				u.right(SdfFont.TEXT, T.t("Tier") + " " + lock.tier() + (lock.premium() ? " +" : ""), cx + cw - 6, cy + 22, 8, Theme.MUTED);
 			}
 		}
 		u.endScissor();

@@ -66,14 +66,20 @@ public final class Badge extends Module {
 		boolean friend = module.friends.v && Relay.FRIENDS.containsKey(id), known = user(id) != null;
 		if (!friend && !known) return c;
 		var out = Component.empty();
+		Component tail = null;
 		if (known) out.append(Component.literal("\uE0F1 ").withStyle(Style.EMPTY.withFont(FONT).withColor(owner(id) ? Theme.logo & 0xFFFFFF : COLOR)));
 		if (owner(id)) out.append(Component.literal("\uE0F2 ").withStyle(Style.EMPTY.withFont(FONT).withColor(0xFFC447)));
 		int r = ranks(id);
 		if (r > 0) out.append(Component.literal((char) (0xE0F2 + Math.min(r, 4)) + " ").withStyle(Style.EMPTY.withFont(FONT).withColor(COLORS[r] & 0xFFFFFF)));
 		if (friend) out.append(Component.literal("★ ").withStyle(Style.EMPTY.withColor(0xE9C46A)));
+		if (!overHead && known) { // a small level behind the name in the player list
+			int lv = Progress.levelOf(user(id));
+			if (lv > 0) tail = Component.literal(" " + lv).withStyle(Style.EMPTY.withColor(0x00C8FF));
+		}
 		if (owner(id)) out.append(Component.literal(c.getString()).withStyle(Style.EMPTY.withColor(0xB7A8FF)));
 		else if (r > 0) out.append(Component.literal(c.getString()).withStyle(Style.EMPTY.withColor(COLORS[r] & 0xFFFFFF)));
 		else out.append(c);
+		if (tail != null) out.append(tail);
 		return out;
 	}
 

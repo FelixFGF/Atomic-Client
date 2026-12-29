@@ -163,6 +163,12 @@ public final class MenuScreen extends FgfScreen {
 		scene(x, live);
 		extras(live);
 		icons(live);
+		String newer = dev.fgf.social.UpdateCheck.newer();
+		if (newer != null) {
+			String say = T.t("Update available") + " " + newer;
+			float uw = ui.width(SdfFont.BOLD, say, 9.5f) + 30;
+			if (ui.button(Ui.id("title-update", 0), say, "download", vw - 20 - uw, vh - 48, uw, 24, true) && live) dev.fgf.social.Links.open(this, dev.fgf.social.Links.MODRINTH);
+		}
 		float fw = Math.min(300, vw * 0.32f), fh = vh * 0.84f, fx = vw - fw - vw * 0.07f, fy = vh * 0.13f;
 		boolean over = ui.over(fx, fy, fw, fh - 30);
 		if (ui.clicked && over && live) {
@@ -267,7 +273,7 @@ public final class MenuScreen extends FgfScreen {
 		ui.rect(x, y, w, 26, 13, 0x8C101119);
 		ui.circle(x + 14, y + 13, 3.2f, Theme.GOOD);
 		ui.text(SdfFont.BOLD, name, x + 24, y + 7, 10, 0xFFFFFFFF);
-		String[][] all = {{"social", "Friends"}, {"image", "Screenshots"}, {"clip", "Clips"}, {"download", "Mod browser"}, {"bell", "Messages"}};
+		String[][] all = {{"social", "Friends"}, {"image", "Screenshots"}, {"clip", "Clips"}, {"download", "Mod browser"}, {"bell", "Messages"}, {"star", "Battle Pass"}, {"link", "Discord"}};
 		for (int i = all.length - 1; i >= 0; i--) {
 			x -= 31;
 			if (!ui.iconButton("menu-" + all[i][1], all[i][0], x, y + 1, 24, T.t(all[i][1]), false) || !live) continue;
@@ -276,7 +282,9 @@ public final class MenuScreen extends FgfScreen {
 				case 1 -> open(OverlayScreen.at(this, Category.GENERAL, "Pictures"));
 				case 2 -> open(OverlayScreen.at(this, Category.GENERAL, "Clips"));
 				case 3 -> open(OverlayScreen.at(this, Category.GENERAL, "Mods"));
-				default -> open(OverlayScreen.at(this, Category.GENERAL, "Messages"));
+				case 4 -> open(OverlayScreen.at(this, Category.GENERAL, "Messages"));
+				case 5 -> open(OverlayScreen.at(this, Category.COSMETICS, "Battle Pass"));
+				default -> dev.fgf.social.Links.open(this, dev.fgf.social.Links.DISCORD);
 			}
 		}
 	}

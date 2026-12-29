@@ -110,6 +110,8 @@ public final class PauseMenu extends FgfScreen {
 		if (minecraft.hasSingleplayerServer()) add("extra", "wifi", "Host world", "Play together with friends", () -> minecraft.setScreen(OverlayScreen.at(this, Category.SOCIAL, "My world")));
 		else add("extra", "flag", "Report players", "Hide or report players", () -> minecraft.setScreen(new SocialInteractionsScreen(this)));
 		add("quit", "exit", local ? "Save and quit" : "Disconnect", "Back to the title screen", this::quit);
+		add("pass", "star", "Battle Pass", "Season tier and rewards", () -> minecraft.setScreen(OverlayScreen.at(this, Category.COSMETICS, "Battle Pass")));
+		add("discord", "link", "Discord", "Opens the community server", () -> dev.fgf.social.Links.open(this, dev.fgf.social.Links.DISCORD));
 		add("shot", "camera", "Screenshot", "Without this menu", () -> leave(() -> {
 			minecraft.setScreen(null);
 			dev.fgf.media.Clips.shootSoon();
@@ -136,13 +138,15 @@ public final class PauseMenu extends FgfScreen {
 		boxes.put("quit", new Box(40, 262, 206, 34, false));
 		boxes.put("server", new Box(254, 262, 206, 34, false));
 		// everything small sits bottom right in two rows of squares, nothing under "leave"
-		String[][] corner = {{"hud", "effects", "options", "advancements", "stats", "extra"}, {"shot", "record", "replay", "gallery", "clips", "capture"}};
+		String[][] corner = {{"hud", "effects", "options", "advancements", "stats", "extra"}, {"shot", "record", "replay", "gallery", "clips", "capture"}, {"pass", "discord"}};
 		for (int row = 0; row < 2; row++) for (int i = 0; i < 6; i++) boxes.put(corner[row][i], new Box(353 - i * 53, 419 + row * 53, 48, 48, true));
 		if (minecraft.hasSingleplayerServer()) { // hosting sits bottom left, its square in the top row closes up
 			for (int i = 0; i < 5; i++) boxes.put(corner[0][i], new Box(353 - (i + 1) * 53, 419, 48, 48, true));
 			boxes.put("extra", new Box(40, 486, 206, 34, false));
 		}
-		boxes.put("figure", new Box(350, 50, 280, 270, true));
+		boxes.put("pass", new Box(353, 366, 48, 48, true));
+		boxes.put("discord", new Box(300, 366, 48, 48, true));
+		boxes.put("figure", new Box(350, 50, 280, 235, true));
 		boxes.put("song", new Box(339, 328, 305, 60, true));
 		if (Config.global.get("pause") instanceof JsonObject all) for (var e : boxes.entrySet()) place(e.getKey(), e.getValue(), all);
 		// a layout saved before the small squares existed leaves the music card under them: lift it above
@@ -197,7 +201,7 @@ public final class PauseMenu extends FgfScreen {
 		minecraft.getReportingContext().draftReportHandled(minecraft, this, () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE), true);
 	}
 
-	private static final Map<String, String> SHORT = Map.ofEntries(Map.entry("shot", "Photo"), Map.entry("record", "Record"), Map.entry("replay", "Replay"), Map.entry("gallery", "Pictures"), Map.entry("capture", "Capture"), Map.entry("hud", "HUD"), Map.entry("options", "MC Options"), Map.entry("advancements", "Goals"), Map.entry("stats", "Stats"), Map.entry("extra", "Players"));
+	private static final Map<String, String> SHORT = Map.ofEntries(Map.entry("shot", "Photo"), Map.entry("record", "Record"), Map.entry("replay", "Replay"), Map.entry("gallery", "Pictures"), Map.entry("capture", "Capture"), Map.entry("hud", "HUD"), Map.entry("options", "MC Options"), Map.entry("advancements", "Goals"), Map.entry("stats", "Stats"), Map.entry("extra", "Players"), Map.entry("pass", "Pass"), Map.entry("discord", "Discord"));
 
 	/** Draws one button in the shape its size allows. n = order of appearing. */
 	private boolean button(Entry e, Box b, int n, float out) {

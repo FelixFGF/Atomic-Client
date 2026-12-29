@@ -9,6 +9,7 @@
 import { prove, official } from './proof.js';
 import { RELEASES } from './releases.js';
 import { web } from './pictures.js';
+import { award, blank, view } from './progress.js';
 export { Pictures } from './pictures.js';
 
 const MAX_USERS = 2000, MAX_MESSAGE = 16384, MAX_SEEN = 250, PER_SECOND = 60, ASKS = 8, MAX_FRIENDS = 250, FLOOD = 2000, MAX_PIPES = 200, MAX_CHUNK = 1 << 20;
@@ -26,6 +27,16 @@ const NEEDS = { Developer: OWNER, Creator: 5, 'Co-Creator': 4, 'Idea bulb': 4, N
 export default {
 	async fetch(request, env, context) {
 		// the Discord bot of the maker hands out the Creator rank; only with the secret that lives in the worker settings
+		const path = new URL(request.url).pathname, hub = () => env.HUB.get(env.HUB.idFromName('hub'));
+		if (request.method === 'GET' && (path === '/api/players' || path.startsWith('/api/player/'))) {
+			const names = path === '/api/players' ? new URL(request.url).searchParams.get('names') ?? '' : decodeURIComponent(path.slice(12));
+			return hub().fetch(new Request('https://hub/internal/players?names=' + encodeURIComponent(names.slice(0, 700))));
+		}
+		if (request.method === 'POST' && (path === '/api/xp' || path === '/api/premium')) {
+			const given = new TextEncoder().encode(request.headers.get('authorization') ?? ''), want = new TextEncoder().encode('Bearer ' + (env.CREATOR_SECRET ?? ''));
+			if (!env.CREATOR_SECRET || given.length !== want.length || !crypto.subtle.timingSafeEqual(given, want)) return new Response(null, { status: 401 });
+			return hub().fetch(new Request('https://hub/internal/' + path.slice(5), { method: 'POST', body: (await request.text()).slice(0, 200), headers: { 'x-internal': env.CREATOR_SECRET } }));
+		}
 		if (request.method === 'GET' && new URL(request.url).pathname === '/api/creators') return env.HUB.get(env.HUB.idFromName('hub')).fetch(new Request('https://hub/internal/creators'));
 		if (request.method === 'POST' && new URL(request.url).pathname === '/api/creator') {
 			const given = new TextEncoder().encode(request.headers.get('authorization') ?? ''), want = new TextEncoder().encode('Bearer ' + (env.CREATOR_SECRET ?? ''));
@@ -57,6 +68,7 @@ export class Hub {
 		state.blockConcurrencyWhile(async () => {
 			this.owner = await this.storage.get('owner') ?? null;
 			this.ranks = await this.storage.get('ranks') ?? new Map();
+			this.progress = await this.storage.get('progress') ?? new Map(); // lowercase name -> XP record, see progress.js
 			this.total = await this.storage.get('total') ?? 0;
 			this.builds = await this.storage.get('builds') ?? [];
 			this.key = await this.storage.get('key') ?? null;
@@ -105,6 +117,21 @@ export class Hub {
 		return this.ranks.get(id)?.rank ?? 0;
 	}
 
+	/** XP record of a player, made when asked for. At most 20000 players are kept. */
+	record(name) {
+		const low = name.toLowerCase();
+		let p = this.progress.get(low);
+		if (!p && this.progress.size < 20000) this.progress.set(low, p = blank());
+		return p;
+	}
+
+	give(name, source, amount) {
+		const p = this.record(name);
+		const got = p ? award(p, source, amount, Date.now()) : 0;
+		if (got) this.storage.put('progress', this.progress);
+		return got;
+	}
+
 	/** Creator rank (5): given or taken back by name, never touches another rank. */
 	grant(name, on, tiktok = '') {
 		const low = name.toLowerCase(), u = [...this.users.values()].find(u => u.name.toLowerCase() === low);
@@ -128,6 +155,26 @@ export class Hub {
 			const list = {};
 			for (const r of this.ranks.values()) if (r.rank === 5 && r.tiktok && !r.name.startsWith('?')) list[r.name] = r.tiktok;
 			return new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=300' } });
+		}
+		const url = new URL(request.url);
+		if (request.method === 'GET' && url.pathname === '/internal/players') {
+			const now = Date.now(), out = [];
+			for (const n of (url.searchParams.get('names') ?? '').split(',').slice(0, 40)) if (/^\w{2,16}$/.test(n)) out.push(view(n, this.progress.get(n.toLowerCase()) ?? blank(), now));
+			return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
+		}
+		if (url.pathname === '/internal/xp' || url.pathname === '/internal/premium') {
+			if (!this.env.CREATOR_SECRET || request.headers.get('x-internal') !== this.env.CREATOR_SECRET) return new Response(null, { status: 401 });
+			let body;
+			try { body = JSON.parse(await request.text()); } catch { return new Response('bad json', { status: 400 }); }
+			if (typeof body?.name !== 'string' || !/^\w{2,16}$/.test(body.name)) return new Response('bad name', { status: 400 });
+			if (url.pathname === '/internal/premium') {
+				const p = this.record(body.name);
+				if (!p) return new Response('full', { status: 507 });
+				p.premium = body.premium === true;
+				this.storage.put('progress', this.progress);
+				return new Response('ok');
+			}
+			return new Response(String(this.give(body.name, String(body.source), Number(body.amount))));
 		}
 		if (new URL(request.url).pathname === '/internal/creator') {
 			if (!this.env.CREATOR_SECRET || request.headers.get('x-internal') !== this.env.CREATOR_SECRET) return new Response(null, { status: 401 });
@@ -234,6 +281,7 @@ class User {
 		const old = this.hub.users.get(this.id);
 		if (old) old.end(4002, 'signed in again');
 		this.hub.users.set(this.id, this);
+		this.play = setInterval(() => this.hub.give(this.name, 'play', 10), 300_000); // a little XP for every five minutes online
 		this.send('WELCOME', name);
 		this.send('RANK', this.rank);
 		this.send('COUNT', this.hub.users.size, this.hub.total);
@@ -270,6 +318,7 @@ class User {
 			case 'WANT': return /^\w{2,16}$/.test(x) ? this.stored(kept => { kept.sent = [...new Set([...kept.sent, x.toLowerCase()])].slice(-20); }, false) : undefined;
 			case 'UNWANT': return this.stored(kept => { kept.sent = kept.sent.filter(n => n !== x.toLowerCase()); }, false);
 			case 'FRIENDS': return this.setFriends(new Set(ids(x, MAX_SEEN)));
+			case 'XP': if (x === 'kill' && this.name) this.hub.give(this.name, 'kill', Number(a[2])); return; // the only source a game may report, limited by progress.js
 			case 'SEE': return this.see(new Set(ids(x, MAX_SEEN)));
 			case 'ASK': {
 				const u = [...users.values()].find(u => u !== this && u.name.toLowerCase() === x.toLowerCase());
@@ -485,6 +534,7 @@ class User {
 
 	end(code = 1000, reason = '') {
 		if (this.stage === 'over') return;
+		clearInterval(this.play);
 		const was = this.stage;
 		this.stage = 'over';
 		this.known();
