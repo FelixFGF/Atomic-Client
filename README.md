@@ -140,3 +140,8 @@ No author can prove that their own file is harmless. You can check it:
 - Decompile it and search for `joinServer` (confirming your session with Mojang) and `api.minecraftservices.com` (skin upload): these are the two places that use the token.
 - Watch the connections with a tool such as TCPView. The client's servers: the Atomic relay (`atomic-relay.felixfgf-live.workers.dev`), Mojang, Modrinth, `lrclib.net` (lyrics), `subtiers.net` (player tiers), `translate.google.com` (only when you press Translate on a chat message), and, only if you set up the optional assistant with your own key, the AI provider you pick.
 - Upload the jar to VirusTotal.
+
+
+## Disclaimer: made with AI
+
+Atomic Client was developed with the help of Claude, an AI model by Anthropic. Claude was used for code, models and texts. Anthropic is not involved in this project and does not endorse it.
