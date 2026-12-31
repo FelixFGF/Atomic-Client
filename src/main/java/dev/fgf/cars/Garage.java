@@ -19,7 +19,7 @@ public final class Garage implements Page {
 
 	@Override
 	public String words() {
-		return "car cars auto autos porsche drive fahren vehicle fahrzeug";
+		return "car cars auto autos 911 m5 sls rs sportwagen drive fahren vehicle fahrzeug";
 	}
 
 	@Override

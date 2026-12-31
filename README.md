@@ -42,14 +42,14 @@ Wings, hats, capes that move like cloth, pets, outfits, auras and trails. An emo
 ![Guitar emote](https://cdn.modrinth.com/data/pyjVtrA6/images/479668d160c1fe02eeeb4ce2b7425ec315541abf_350.webp)
 
 ### Cars
-Five drivable vehicles for worlds you play yourself: **Porsche 911 GT3, BMW M5 Competition, Koenigsegg Agera RS, Mercedes SLS AMG** and the **Atomic Van**. They work in your own world and in worlds you host with Atomic, not on public servers. Put one down in the garage, walk up and press **E**.
+Five drivable vehicles for worlds you play yourself: **Atomic 911 GT3, Atomic M5, Atomic RS, Atomic SLS** and the **Atomic Van**. They work in your own world and in worlds you host with Atomic, not on public servers. Put one down in the garage, walk up and press **E**.
 
 - Gears (automatic or manual), real drifting, burnout, tyre smoke and marks
 - Doors and hood, windows, wipers, lights, indicators, horn and radio
 - Cockpit with working mirrors, speedometer, look back with **V**
 - Damage, health bar, explosion and repair. Friends in your world can drive too.
 
-Every key can be changed. Car names belong to their makers. Atomic Client is not affiliated with them.
+Every key can be changed.
 
 ![Drive: sports car](https://cdn.modrinth.com/data/pyjVtrA6/images/dc7c3e41ffe41d0ff57e85517fb956bd3c870913_350.webp)
 ![Drifting at night](https://cdn.modrinth.com/data/pyjVtrA6/images/b25e204001e67d8b523116f4aaff77c22c30b469_350.webp)

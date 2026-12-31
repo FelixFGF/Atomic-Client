@@ -68,11 +68,11 @@ public final class BattlePassPage implements Page {
 		if (!r.type().equals("car")) return T.t(r.name());
 		var s = dev.fgf.cars.Spec.of(r.name());
 		return s != null ? s.name() : switch (r.name()) {
-			case "m5" -> "BMW M5";
+			case "m5" -> "Atomic M5";
 			case "van" -> "Atomic Van";
-			case "agera" -> "Koenigsegg Agera R";
-			case "sls" -> "Mercedes SLS AMG";
-			default -> "Porsche 911 GT3";
+			case "agera" -> "Atomic RS";
+			case "sls" -> "Atomic SLS";
+			default -> "Atomic 911 GT3";
 		};
 	}
 

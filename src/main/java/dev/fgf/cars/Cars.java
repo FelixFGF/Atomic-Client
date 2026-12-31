@@ -112,7 +112,7 @@ public final class Cars extends Module {
 	private boolean marking;
 
 	public Cars() {
-		super("cars", "Cars", Category.MODULES, Cost.MEDIUM, Risk.INFO, true, "Real sports cars for worlds you play yourself. Put one down in the garage, walk up and press E. Not on servers.");
+		super("cars", "Cars", Category.MODULES, Cost.MEDIUM, Risk.INFO, true, "Sports cars for worlds you play yourself. Put one down in the garage, walk up and press E. Not on servers.");
 		module = this;
 		road.hammer = (at, speed) -> rough.v && Rough.block(at, speed);
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> Safe.run("cars", this::step));
