@@ -11,13 +11,21 @@ import net.minecraft.util.Mth;
 /** Own way to stand, run, jump and land. Only the picture of a player changes, never the movement. */
 public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Custom {
 	public static Stance module;
-	private final Setting.Choice idle = choice("idle", "Standing", 1, "Vanilla", "Relaxed", "Arms crossed", "Hands on hips", "Looking around", "Stretching", "Hands behind the head", "Tapping a foot"), run = choice("run", "Running", 1, "Vanilla", "Sprinter", "Arms back", "Cool", "Leaps", "Skater", "Flying hero", "Wild arms"),
-			walk = choice("walk", "Walking", 1, "Vanilla", "Loose", "March", "Tiptoe", "Bouncy", "Swagger", "Zombie", "Sneaky"), hit = choice("hit", "Hitting", 1, "Vanilla", "Chop", "Slash left and right", "Thrust", "Uppercut", "Kick", "Hammer with both hands", "Backhand", "Fists left and right", "Scissors");
+	private final Setting.Choice idle = choice("idle", "Standing", 1, "Vanilla", "Relaxed", "Arms crossed", "Hands on hips", "Looking around", "Stretching", "Hands behind the head", "Tapping a foot",
+			"At ease", "On guard", "Deep in thought", "Cold feet", "Loosening up", "Hands behind the back"), run = choice("run", "Running", 1, "Vanilla", "Sprinter", "Arms back", "Cool", "Leaps", "Skater", "Flying hero", "Wild arms",
+			"Full sprint", "Light jog", "Low charge", "Long bounds", "Hobby horse"),
+			walk = choice("walk", "Walking", 1, "Vanilla", "Loose", "March", "Tiptoe", "Bouncy", "Swagger", "Zombie", "Sneaky",
+			"Easy stroll", "Heavy boots", "Tightrope", "On the prowl", "Show walk"), hit = choice("hit", "Hitting", 1, "Vanilla", "Chop", "Slash left and right", "Thrust", "Uppercut", "Kick", "Hammer with both hands", "Backhand", "Fists left and right", "Scissors",
+			"Heavy cut", "Rising cut", "Wide sweep", "Backhand cut", "Lunge", "Two-handed smash", "Spinning cut", "Quick jab", "Haymaker", "Hammer throw");
 	private final Setting.Num amount = num("amount", "Strength of the motion", 100, 20, 160, 10, "%");
 	private final dev.fgf.menu.Figure figure = new dev.fgf.menu.Figure();
 	private final Setting.Bool jump = bool("jump", "Jump and landing", true);
-	private final Setting.Choice leap = choice("jump_style", "In the air", 0, "Open arms", "Tucked in", "Star", "Vanilla"), hurt = choice("hurt", "Getting hit", 1, "Vanilla", "Flinch", "Stagger", "Shake it off"),
+	private final Setting.Choice leap = choice("jump_style", "In the air", 0, "Open arms", "Tucked in", "Star", "Vanilla",
+			"Long leap", "Knees up", "Swan", "Corkscrew", "Somersault", "Hero landing"), hurt = choice("hurt", "Getting hit", 1, "Vanilla", "Flinch", "Stagger", "Shake it off"),
 			afk = choice("afk", "Away for a while", 2, "Nothing", "Takes a chair", "Takes a chair and falls asleep");
+	private final Setting.Choice sneak = choice("sneak", "Sneak", 0, "Vanilla", "Stalker"), swim = choice("swim", "Swim", 0, "Vanilla", "Front crawl"), glide = choice("glide", "Elytra", 0, "Vanilla", "Sky diver"),
+			climb = choice("climb", "Climbing", 0, "Vanilla", "Hand over hand");
+	private final Setting.Bool blink = bool("blink", "Players blink", true);
 	private final Setting.Num after = num("afk_after", "Away after", 60, 10, 300, 10, " s");
 
 	public Stance() {
@@ -28,12 +36,58 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 
 	/** The choices for the others: standing, running, walking, hitting, jumping, strength. Empty while switched off. */
 	String shared() {
-		return on() ? idle.v + "." + run.v + "." + walk.v + "." + hit.v + "." + code() + "." + Math.round(amount.f()) : "";
+		return on() ? old(idle, OLD, "112251") + "." + old(run, OLD, "11244") + "." + old(walk, OLD, "12375") + "." + old(hit, OLD + 2, "1427362386") + "." + (code(old(leap, 4, "012110"))) + "." + Math.round(amount.f()) : "";
+	}
+
+	/** That many motions were in the lists when others began to read them, the hits have two more. */
+	private static final int OLD = 8;
+
+	/** Older versions know only the first motions. For a newer one they get the most similar of those. */
+	private static int old(Setting.Choice c, int known, String like) {
+		return c.v < known ? c.v : like.charAt(c.v - known) - '0';
+	}
+
+	/** The newer motions for the others: standing, walking, running, jumping, hitting, and one bit each for sneaking, swimming, elytra and climbing. Empty = none. */
+	String fresh() {
+		if (!on()) return "";
+		String s = Math.max(0, idle.v - OLD + 1) + "." + Math.max(0, walk.v - OLD + 1) + "." + Math.max(0, run.v - OLD + 1) + "." + (jump.v ? Math.max(0, leap.v - 3) : 0) + "." + Math.max(0, hit.v - OLD - 1) + "." + (sneak.v | swim.v << 1 | glide.v << 2 | climb.v << 3);
+		return s.equals("0.0.0.0.0.0") ? "" : s;
+	}
+
+	static int[] fresh(String s) {
+		String[] a = s.split("\\.");
+		if (a.length != 6) return null;
+		int[] v = new int[6];
+		try {
+			for (int i = 0; i < 6; i++) v[i] = Math.clamp(Integer.parseInt(a[i]), 0, 99); // Body ignores a number it does not know
+		} catch (NumberFormatException e) {
+			return null;
+		}
+		return v;
+	}
+
+	/** Tells the mixer which clips this player has chosen. */
+	private void choose(Body b, int[] o, float strength) {
+		b.idle = o == null ? Math.max(0, idle.v - OLD + 1) : o[0];
+		b.walk = o == null ? Math.max(0, walk.v - OLD + 1) : o[1];
+		b.run = o == null ? Math.max(0, run.v - OLD + 1) : o[2];
+		b.jump = o == null ? jump.v ? Math.max(0, leap.v - 3) : 0 : o[3];
+		b.hit = o == null ? Math.max(0, hit.v - OLD - 1) : o[4];
+		int bits = o == null ? sneak.v | swim.v << 1 | glide.v << 2 | climb.v << 3 : o[5];
+		b.stalk = (bits & 1) != 0;
+		b.crawl = (bits & 2) != 0;
+		b.dive = (bits & 4) != 0;
+		b.ladder = (bits & 8) != 0;
+		b.amount = strength;
+	}
+
+	boolean blinks() {
+		return on() && blink.v;
 	}
 
 	/** Jump, hurt, away and its time in one number: older clients only ask whether it is zero. */
-	private int code() {
-		return (jump.v ? 1 + leap.v : 0) + 10 * hurt.v + 100 * afk.v + 1000 * (after.i() / 10);
+	private int code(int air) {
+		return (jump.v ? 1 + air : 0) + 10 * hurt.v + 100 * afk.v + 1000 * (after.i() / 10);
 	}
 
 	/** Reads the choices of another player, null if there are none or they make no sense. */
@@ -50,13 +104,22 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 	}
 
 	void pose(PlayerModel m, AvatarRenderState s, Outfit.Worn w) {
-		if (s.isUsingItem) return; // shield up, bow drawn, eating: the arms of the game must be seen
 		boolean mine = w.o == Wear.own;
 		int[] o = w.o.stance;
 		if (mine ? !on() && !w.preview : o == null) return;
-		int standing = mine ? idle.v : o[0], running = mine ? run.v : o[1], walking = mine ? walk.v : o[2], hits = mine ? hit.v : o[3];
-		int code = mine ? code() : o[4];
-		boolean jumps = code % 10 != 0;
+		choose(w.body, mine ? null : w.o.moves == null ? NONE : w.o.moves, (mine ? amount.f() : o[5]) / 100);
+		simple(m, s, w, w.body, mine, o);
+		Steps.pose(m, s, w);
+	}
+
+	private static final int[] NONE = new int[6];
+
+	/** The first generation of motions, written straight into the parts. Does nothing where a clip was chosen. */
+	private void simple(PlayerModel m, AvatarRenderState s, Outfit.Worn w, Body b, boolean mine, int[] o) {
+		if (s.isUsingItem) return; // shield up, bow drawn, eating: the arms of the game must be seen
+		int standing = b.idle > 0 ? 0 : mine ? idle.v : o[0], running = b.run > 0 ? 0 : mine ? run.v : o[1], walking = b.walk > 0 ? 0 : mine ? walk.v : o[2], hits = b.hit > 0 ? 0 : mine ? hit.v : o[3];
+		int code = mine ? code(leap.v) : o[4];
+		boolean jumps = b.jump == 0 && code % 10 != 0;
 		float strength = (mine ? amount.f() : o[5]) / 100;
 		Motion a = w.o.motion; // every player keeps their own steps
 		long now = System.nanoTime();
@@ -139,7 +202,8 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 			default -> {
 			}
 		}
-		float go = w.ground ? Mth.clamp((w.speed - 0.35f) * 2.2f, 0, 1) : 0, step = Mth.cos(s.walkAnimationPos * 0.6662f);
+		a.fast = Mth.clamp(a.fast + (w.sprint ? 6 : -6) * dt, 0, 1);
+		float go = w.ground ? Mth.clamp(w.speed * 3, 0, 1) * a.fast : 0, step = Mth.cos(s.walkAnimationPos * 0.6662f);
 		if (go > 0) switch (running) {
 			case 1 -> {
 				m.rightArm.xRot = mix(m.rightArm.xRot, -0.75f + step * 1.05f, go * (s.attackTime > 0 ? 0 : 1));
@@ -389,6 +453,7 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 		}
 	}
 
+	private static final String[] PARTS = {"Standing", "Walking", "Running", "Hitting", "Jumping", "Getting hit", "Away for a while", "Sneak", "Swim", "Elytra", "Climbing"};
 	private int[] seen;
 	private int changed = -1;
 	private float until;
@@ -396,24 +461,28 @@ public final class Stance extends Module implements dev.fgf.ui.OverlayScreen.Cus
 	/** Shows the motion that was just changed; left alone it goes through all of them. */
 	@Override
 	public float inspect(dev.fgf.ui.Ui u, float x, float y, float w) {
-		int[] now = {idle.v, walk.v, run.v, hit.v, jump.v ? 1 : 0, leap.v, hurt.v, afk.v};
+		int[] now = {idle.v, walk.v, run.v, hit.v, jump.v ? 1 : 0, leap.v, hurt.v, afk.v, sneak.v, swim.v, glide.v, climb.v};
 		if (seen != null) for (int i = 0; i < now.length; i++) if (now[i] != seen[i]) {
 			changed = i;
 			until = u.time + 8;
 		}
 		seen = now;
-		float t = u.time % 16;
-		int part = u.time < until ? new int[]{0, 1, 2, 3, 4, 4, 5, 6}[changed] : t < 2 ? 0 : t < 4.5f ? 1 : t < 7 ? 2 : t < 9 ? 3 : t < 11.5f ? 4 : t < 13 ? 5 : 6;
-		String[] names = {"Standing", "Walking", "Running", "Hitting", "Jumping", "Getting hit", "Away for a while"};
+		float t = u.time % 24;
+		int part = u.time < until ? changed < 5 ? changed : changed - 1 : t < 3 ? 0 : t < 5.5f ? 1 : t < 8 ? 2 : t < 10.4f ? 3 : t < 13.2f ? 4 : t < 14.5f ? 5 : t < 16.5f ? 7 : t < 19 ? 8 : t < 21 ? 9 : t < 23 ? 10 : 6;
 		figure.motions = true;
-		figure.walk = part == 1 ? 0.30f : part == 2 ? 0.95f : 0;
-		figure.hit = part == 3 ? Math.min(1, u.time % 0.8f / 0.45f) % 1 : 0;
-		figure.air = part == 4 && u.time % 1.4f < 0.85f;
+		figure.walk = part == 1 || part == 7 ? 0.30f : part == 2 || part == 8 ? 0.95f : 0;
+		figure.hit = part == 3 ? Math.min(1, u.time % 1.2f / 0.3f) % 1 : 0;
+		figure.sword = part == 3 && !(hit.v == 5 || hit.v == 8 || hit.v == OLD + 9 || hit.v == OLD + 10); // fists and kicks
+		figure.air = part == 4 && u.time % 1.4f < 0.7f;
+		figure.sneak = part == 7;
+		figure.swim = part == 8;
+		figure.glide = part == 9;
+		figure.climb = part == 10;
 		figure.hurt = part == 5 && u.time % 1.1f < 0.3f;
 		figure.away = part == 6;
-		figure.turn = 35;
+		figure.turn = part == 8 || part == 9 ? 75 : part == 10 ? 145 : 35;
 		u.rect(x, y + 4, w, 190, Theme.R, Theme.wash(0x0E));
-		u.text(dev.fgf.ui.SdfFont.TEXT, dev.fgf.core.T.t("Preview") + ": " + dev.fgf.core.T.t(names[part]), x + 10, y + 12, 9, Theme.MUTED);
+		u.text(dev.fgf.ui.SdfFont.TEXT, dev.fgf.core.T.t("Preview") + ": " + dev.fgf.core.T.t(PARTS[part]), x + 10, y + 12, 9, Theme.MUTED);
 		figure.draw(u.g, x, y + 16, w, 176, dev.fgf.ui.FgfScreen.unit, u.mx, u.my, u.dt);
 		return 200;
 	}

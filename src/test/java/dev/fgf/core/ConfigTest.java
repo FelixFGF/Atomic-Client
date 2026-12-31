@@ -63,6 +63,24 @@ class ConfigTest {
 	}
 
 	@Test
+	void pixelIsTheStandardOnceAndGoneThingsAreTakenOff() {
+		var p = JsonParser.parseString("{\"_version\":9,\"emotes\":{\"on\":true,\"models\":\"Smooth\"},\"fog\":{\"on\":true},\"hat\":{\"on\":true,\"kind\":\"Glasses 2027\"},\"back\":{\"on\":true,\"kind\":\"Guitar\"}}").getAsJsonObject();
+		var n = Config.upgrade(p);
+		assertFalse(n.getAsJsonObject("emotes").has("models"));
+		assertTrue(n.getAsJsonObject("fog").get("on").getAsBoolean(), "older steps do not run again");
+		assertFalse(n.getAsJsonObject("hat").get("on").getAsBoolean());
+		assertTrue(n.getAsJsonObject("back").get("on").getAsBoolean());
+	}
+
+	@Test
+	void ringsAndSparksGoOffOnce() {
+		var n = Config.upgrade(JsonParser.parseString("{\"_version\":10,\"beat_fx\":{\"on\":true},\"hit_fx\":{\"on\":true},\"aura\":{\"on\":true,\"palette\":\"Christmas\"}}").getAsJsonObject());
+		assertFalse(n.getAsJsonObject("beat_fx").get("on").getAsBoolean() || n.getAsJsonObject("hit_fx").get("on").getAsBoolean());
+		assertTrue(n.getAsJsonObject("aura").get("on").getAsBoolean() && !n.getAsJsonObject("aura").has("palette"));
+		assertTrue(Config.upgrade(JsonParser.parseString("{\"_version\":11,\"beat_fx\":{\"on\":true}}").getAsJsonObject()).getAsJsonObject("beat_fx").get("on").getAsBoolean());
+	}
+
+	@Test
 	void oldProfilesLoseTheFogOnce() {
 		var p = JsonParser.parseString("{\"_version\":8,\"fog\":{\"on\":true,\"preset\":3},\"mist\":{\"on\":true}}").getAsJsonObject();
 		var n = Config.upgrade(p);

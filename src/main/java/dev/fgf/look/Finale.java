@@ -9,6 +9,7 @@ import dev.fgf.core.Setting;
 import dev.fgf.render.Air;
 import dev.fgf.render.FinalePass;
 import dev.fgf.ui.SdfFont;
+import dev.fgf.ui.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
@@ -175,7 +176,7 @@ public final class Finale extends Module {
 			{32, 380, 8.5f, 3.6f, 0, 1.5f, 0, 58, 0}, {34, 360, 4, 2.5f, 0, 1.6f, 0, 70, 0}};
 
 	/** The flight after the release, on the clock of the soundtrack: time, angle, distance, height, target up, field of view. */
-	private static final float[][] FLIGHT = {{37.4f, 380, 16, 5, 4, 78}, {39.4f, 372, 44, 28, 10, 80}, {42, 364, 84, 48, 20, 74}, {46.6f, 352, 118, 62, 16, 64}, {48, 360, 118, 62, 16, 64}};
+	private static final float[][] FLIGHT = {{37.4f, 380, 16, 5, 4, 78}, {39.4f, 372, 52, 26, 18, 82}, {42, 364, 104, 46, 32, 74}, {46.6f, 352, 138, 60, 30, 64}, {48, 360, 138, 60, 30, 64}};
 
 	/** 1 while the camera is far above the land. */
 	private static float flight() {
@@ -468,8 +469,8 @@ public final class Finale extends Module {
 		if (t < 7) return;
 		int lit = Math.max(light, LightTexture.pack(13, 9)); // the suit stays readable in the dark
 		limb(m, m.body, pose, false, p -> {
-			Model3d.get("warden_chest").submit(p, out, lit, 0, assemble(t, 0));
-			Model3d.get("warden_collar").submit(p, out, lit, 0, assemble(t, 0));
+			Model3d.get("warden_chest", false).submit(p, out, lit, 0, assemble(t, 0));
+			Model3d.get("warden_collar", false).submit(p, out, lit, 0, assemble(t, 0));
 			tails(p, out, lit, t);
 			float ring = ease(t, 14.7f, 15.9f) * (1 - ease(t, 32.3f, 33.1f));
 			if (ring > 0) {
@@ -478,7 +479,7 @@ public final class Finale extends Module {
 				float open = ring * (1 + 0.45f * ease(t, 28, BLAST) + (t > BLAST ? 0.5f * (float) Math.exp(-(t - BLAST)) : 0));
 				p.scale(open, open, open);
 				float spin = t * 40 + 260 * ease(t, 27.6f, BLAST) + (t > BLAST ? 200 * (1 - (float) Math.exp(-(t - BLAST))) : 0);
-				Model3d.get("warden_halo").submit(p, out, lit, 0, (part, q) -> {
+				Model3d.get("warden_halo", false).submit(p, out, lit, 0, (part, q) -> {
 					if (part.startsWith("ring")) q.mulPose(Axis.ZP.rotationDegrees((part.charAt(4) == '1' ? -1.4f : part.charAt(4) == '2' ? 0.7f : 1) * spin));
 					else if (part.startsWith("needle")) {
 						float a = (90 + 120 * (part.charAt(6) - '0')) * Mth.DEG_TO_RAD, push = 0.05f * Mth.sin(t * 2.3f) + 0.25f * ease(t, 28, BLAST);
@@ -488,10 +489,10 @@ public final class Finale extends Module {
 				p.popPose();
 			}
 		});
-		limb(m, m.rightArm, pose, false, p -> Model3d.get("warden_arm").submit(p, out, lit, 0, assemble(t, 0)));
-		limb(m, m.leftArm, pose, true, p -> Model3d.get("warden_arm").submit(p, out, lit, 0, assemble(t, 1)));
-		limb(m, m.rightLeg, pose, false, p -> Model3d.get("warden_leg").submit(p, out, lit, 0, assemble(t, 0)));
-		limb(m, m.leftLeg, pose, true, p -> Model3d.get("warden_leg").submit(p, out, lit, 0, assemble(t, 1)));
+		limb(m, m.rightArm, pose, false, p -> Model3d.get("warden_arm", false).submit(p, out, lit, 0, assemble(t, 0)));
+		limb(m, m.leftArm, pose, true, p -> Model3d.get("warden_arm", false).submit(p, out, lit, 0, assemble(t, 1)));
+		limb(m, m.rightLeg, pose, false, p -> Model3d.get("warden_leg", false).submit(p, out, lit, 0, assemble(t, 0)));
+		limb(m, m.leftLeg, pose, true, p -> Model3d.get("warden_leg", false).submit(p, out, lit, 0, assemble(t, 1)));
 		if (t > 15 && t < 33.3f) splitter(m, pose, w.base, out, lit, t);
 	}
 
@@ -600,7 +601,7 @@ public final class Finale extends Module {
 		float left0 = 1 - ease(t, 32.5f, 33.3f);
 		p.scale(left0, left0, left0);
 		float spread = 0.5f + 0.5f * Mth.sin(t * 3), open = 0.035f * ease(t, 28, BLAST);
-		Model3d.get("splitter").submit(p, out, light, 0, (part, q) -> {
+		Model3d.get("splitter", false).submit(p, out, light, 0, (part, q) -> {
 			float at;
 			if (part.equals("core")) {
 				float s = ease(t, 17.0f, 17.5f) * (1 + 0.12f * spread + 1.1f * ease(t, 28, BLAST)) * (t > BLAST ? 0.45f + 0.55f * (1 - ease(t, 31, 33)) : 1);
@@ -868,16 +869,139 @@ public final class Finale extends Module {
 			bolt(glow, new Vector3f(at(a[0], a[1], a[2], P)), new Vector3f(at(b[0], b[1], b[2], Q)), i, 0.8f);
 		}
 
+		pressure(glow, q);
+		cage(glow, mid, q);
 		energy(glow, mid, q);
 		motes(glow, mid, q);
 		title(normal, glow);
 		if (after > 0) release(normal, glow, mid, after, real - BOOM);
-		if (flight() > 0) colossus(glow);
+		if (flight() > 0) {
+			cloud(normal, q);
+			colossus(glow);
+		}
 		embers(glow);
 		eyes(glow, lift);
 		if (quality() > 0) {
 			closeUp(normal, glow, mid);
 			horizon(glow);
+		}
+	}
+
+	/** One crack in the ground that runs outwards and forks. from and to in blocks, heat 0..1 = violet to white. */
+	private static void crack(Air g, int seed, float a, float to, float heat, float alpha) {
+		int hue = heat > 0.66f ? HOT : heat > 0.33f ? CYAN : ULTRA;
+		float w = a, fork = 0;
+		at(0.18f * Mth.cos(a), 0.025f, 0.18f * Mth.sin(a), P);
+		for (int k = 1; k <= 9; k++) {
+			float r = 0.18f + (to - 0.18f) * k / 9f, thin = 0.05f * (1.15f - k / 9f), on = alpha * (1.1f - k / 9f);
+			w += (hash(seed * 31 + k) - 0.5f) * 0.42f;
+			at(Mth.cos(w) * r, 0.025f, Mth.sin(w) * r, Q);
+			neon(g, P, Q, thin, hue, on);
+			if (k > 2 && hash(seed * 17 + k) > 0.6f) { // side arm
+				fork = w + (hash(seed * 13 + k) > 0.5f ? 0.5f : -0.5f);
+				at(Mth.cos(fork) * r * 1.22f, 0.025f, Mth.sin(fork) * r * 1.22f, S);
+				neon(g, Q, S, thin * 0.6f, hue, on * 0.7f);
+			}
+			P.set(Q);
+		}
+	}
+
+	/** Phase one: the ground gives way under the first steps of the power, in beats that come faster and faster. At the end the same cracks cool down. */
+	private static void pressure(Air g, int q) {
+		float in = ease(1.2f, 4) * (1 - ease(19, 20.5f)), cool = ease(post, 48.4f, 49.4f) * (1 - ease(post, 51, 53.9f));
+		if (in <= 0 && cool <= 0) return;
+		float beat = 0;
+		if (in > 0) for (int i = 0; i < 13; i++) { // 1.4 seconds apart at first, half a second at the end
+			float from = 1.2f + 14 * (1 - (float) Math.pow(1 - i / 13f, 1.6)), s = t - from;
+			if (s < 0 || s > 1.6f) continue;
+			beat = Math.max(beat, (float) Math.exp(-s * 5));
+			wave(g, 0.05f, 0.3f + (2.2f + 0.3f * i) * Anim(s / 1.6f), 0, 0, i % 2 == 0 ? CYAN : ULTRA, 0.75f * in * (1 - s / 1.6f), 0.07f);
+		}
+		int n = q == 0 ? 7 : 13;
+		float far = 0.6f + 3.2f * ease(1.5f, 14);
+		for (int i = 0; i < n; i++) {
+			float a = i * Mth.TWO_PI / n + 0.5f * hash(i + 1200);
+			if (in > 0) crack(g, i + 40, a, far * (0.6f + 0.6f * hash(i + 1210)), 0.36f + 0.5f * beat, in * (0.30f + 0.70f * beat));
+			if (cool > 0) crack(g, i + 40, a, 5.5f * (0.6f + 0.6f * hash(i + 1210)), 0.9f - ease(post, 48.6f, 52), cool * (0.6f + 0.4f * Mth.sin(post * 2 + i)));
+		}
+		at(0, 0.03f, 0, P);
+		g(g, P, 1.2f + far, al(CYAN, in * (0.10f + 0.30f * beat)));
+	}
+
+	/** Phase two: a containment shell of light plates closes around the player from the ground up. It holds, flickers and is torn into the core. */
+	private static void cage(Air g, float mid, int q) {
+		if (t < 21.4f || t > BLAST) return;
+		float load = ease(27.7f, BLAST), quiet = ease(25, 25.8f) * (1 - load), scan = Mth.frac(t * 0.42f) * 2.6f - 1.3f;
+		int n = new int[]{44, 84, 140}[q];
+		float big = 3.6f * (1 - 0.93f * load * load), h = big * 1.72f / Mth.sqrt(n);
+		for (int i = 0; i < n; i++) {
+			float y = 1 - 2 * (i + 0.5f) / n, r = Mth.sqrt(1 - y * y), a = i * 2.39996f + t * 0.06f + 5 * load * load;
+			if (mid + y * big < 0.05f) continue; // below the ground
+			float from = 21.4f + 2.6f * (y + 0.45f) / 1.45f, in = ease(t, from, from + 0.45f), hit = (float) Math.exp(-Math.abs(t - from - 0.35f) * 6);
+			if (in <= 0) continue;
+			float sweep = (float) Math.exp(-(y - scan) * (y - scan) * 26), spark = hash((int) (t * 12) * 3 + i * 7) > 0.955f - 0.12f * load ? 1 : 0;
+			float on = in * (0.13f + 0.55f * sweep * (1 - quiet) + 0.8f * hit + 0.7f * spark * (1 - quiet) + 0.8f * load), size = h * (0.35f + 0.65f * in) * (1 - 0.25f * load);
+			float cx = Mth.cos(a) * r, cz = Mth.sin(a) * r, ux = -Mth.sin(a), uz = Mth.cos(a), vy = r, vx = -cx * y / Math.max(0.05f, r), vz = -cz * y / Math.max(0.05f, r); // two directions in the plate
+			int c = i % 5 == 0 ? ULTRA : CYAN;
+			for (int k = 0; k <= 6; k++) {
+				float w = k * Mth.PI / 3, e = Mth.cos(w) * size, f = Mth.sin(w) * size;
+				at(cx * big + ux * e + vx * f, mid + y * big + vy * f, cz * big + uz * e + vz * f, Q);
+				if (k > 0) line(g, P, Q, 0.010f + 0.012f * hit, al(c, on), al(c, on), 0.55f);
+				P.set(Q);
+			}
+			if (on < 0.3f || q == 0) continue; // lit plates have a soft face
+			at(cx * big, mid + y * big, cz * big, P);
+			at(cx * big + ux * size, mid + y * big, cz * big + uz * size, Q).sub(P);
+			float ax = Q.x, ay = Q.y, az = Q.z;
+			at(cx * big + vx * size, mid + y * big + vy * size, cz * big + vz * size, Q).sub(P);
+			g.sprite(P.x, P.y, P.z, ax, ay, az, Q.x, Q.y, Q.z, al(c, 0.30f * (on - 0.3f)), Air.DOT);
+		}
+	}
+
+	private static final float[] PUFF = new float[640 * 5];
+	private static final long[] ORDER = new long[640];
+
+	/** Phase three seen from the sky: a cloud with a rolling cap grows out of the column. The puffs are lit from inside and drawn from back to front. */
+	private static void cloud(Air normal, int q) {
+		float w = flight() * (1 - ease(post, 43.2f, 45.4f)), s = post - 36.4f, grow = 1 - (float) Math.exp(-s * 0.34f), high = 18 + 40 * grow, wide = 6 + 22 * grow, thick = 5 + 10 * grow, hot = (float) Math.exp(-Math.max(0, s - 1) * 0.20f);
+		int n = new int[]{130, 340, 640}[q], m = 0;
+		for (int i = 0; i < n; i++) {
+			float h0 = hash(i + 1300), h1 = hash(i + 1301), h2 = hash(i + 1302), a = i * 2.39996f, x, y, r, inner, size;
+			if (i % 8 < 5) { // cap: rises in the middle, rolls over the edge and is drawn in below
+				float b = h0 * Mth.TWO_PI - s * 0.9f, tube = thick * (0.45f + 0.55f * h1);
+				r = wide + Mth.cos(b) * tube;
+				y = high + Mth.sin(b) * tube * 0.72f;
+				inner = (0.5f - 0.5f * Mth.cos(b)) * (0.75f - 0.35f * Mth.sin(b)) + 0.25f * (1 - h1);
+				size = thick * (0.42f + 0.35f * h2);
+			} else if (i % 8 < 7) { // stem
+				float f = Mth.frac(h0 + s * 0.07f);
+				y = f * high;
+				r = (2.6f + 3.4f * h1) * (1 + 2.2f * (float) Math.pow(1 - f, 4)) * (0.7f + 0.5f * grow);
+				a += s * 0.5f + f * 3;
+				inner = 0.55f + 0.35f * f;
+				size = 3 + 2.6f * h2;
+			} else { // dust that runs out over the land
+				r = 8 + (16 + 26 * h1) * (1 - (float) Math.exp(-s * 0.5f));
+				y = 1.5f + 5 * h0 * grow;
+				inner = 0.22f * hot;
+				size = 9 + 6 * h2;
+			}
+			at(Mth.cos(a) * r, y, Mth.sin(a) * r, P);
+			float light = Mth.clamp(inner * (0.35f + 1.1f * hot) + 0.10f * hash(i + (int) (post * 9) * 5) * hot, 0, 1);
+			int o = m * 5;
+			PUFF[o] = P.x;
+			PUFF[o + 1] = P.y;
+			PUFF[o + 2] = P.z;
+			PUFF[o + 3] = size;
+			PUFF[o + 4] = light;
+			ORDER[m] = (long) (P.lengthSquared() * 16) << 12 | m++;
+		}
+		java.util.Arrays.sort(ORDER, 0, m);
+		for (int k = m - 1; k >= 0; k--) {
+			int o = (int) (ORDER[k] & 4095) * 5;
+			float light = PUFF[o + 4];
+			int c = light < 0.5f ? Theme.mix(0xFF0C0A1E, 0xFF5A3CE0, light * 2) : Theme.mix(0xFF5A3CE0, 0xFFE9DDFF, light * 2 - 1);
+			normal.billboard(PUFF[o], PUFF[o + 1], PUFF[o + 2], PUFF[o + 3], o * 0.7f, Theme.alpha(c, 0.55f * w), Air.DOT);
 		}
 	}
 
@@ -1158,10 +1282,11 @@ public final class Finale extends Module {
 		if (!active()) return;
 		float card = ease(post, 47.0f, 47.4f) * (1 - ease(post, 48.2f, 48.7f)); // name in black on the empty white
 		if (card > 0.01f && module.screen.v) {
-			String line = "I AM ATOMIC";
-			float size = Math.min(g.guiHeight() * 0.075f, g.guiWidth() * 0.045f), w = SdfFont.WIDE.width(line, size, size * 0.35f);
+			String line = "ATOMIC CLIENT"; // the one picture everybody pauses on
+			float size = Math.min(g.guiHeight() * 0.070f, g.guiWidth() * 0.040f), w = SdfFont.WIDE.width(line, size, size * 0.30f), mark = size * 2.6f, top = (g.guiHeight() - mark - size * 1.5f) / 2;
 			DRAW.begin(g);
-			DRAW.text(SdfFont.WIDE, line, (g.guiWidth() - w) / 2, (g.guiHeight() - size) / 2, size, al(0x0A0A12, card), size * 0.35f, 0, 0);
+			dev.fgf.ui.Icons.logo(DRAW, g.guiWidth() / 2f, top, mark, al(0x0A0A12, card), al(0x0A0A12, card));
+			DRAW.text(SdfFont.WIDE, line, (g.guiWidth() - w) / 2, top + mark + size * 0.5f, size, al(0x0A0A12, card), size * 0.30f, 0, 0);
 			DRAW.flush();
 		}
 		if (!module.words.v) return;

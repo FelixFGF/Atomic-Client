@@ -27,7 +27,7 @@ public final class CleanF3 extends Module {
 			graphics = bool("show_graphics", "Graphics", false);
 	private final Setting.Choice where = choice("where", "Position", 0, "Both sides", "Left", "Right");
 	private final Setting.Num size = num("size", "Text size", 1, 0.7, 1.6, 0.05, "x");
-	private final Setting.Color accent = color("accent", "Colour of the names", 0xFF9D8CFF), text = color("text", "Colour of the values", 0xFFFFFFFF), card = color("card", "Background colour", 0xFF101018);
+	private final Setting.Color accent = color("accent", "Colour of the names", 0xFF6FDDFF), text = color("text", "Colour of the values", 0xFFFFFFFF), card = color("card", "Background colour", 0xFF101018);
 	private final Setting.Num back = num("back", "Background", 70, 0, 100, 5, "%");
 	private final Draw draw = new Draw();
 

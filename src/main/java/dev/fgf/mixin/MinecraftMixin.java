@@ -20,6 +20,12 @@ public abstract class MinecraftMixin {
 	@Nullable
 	public Screen screen;
 
+	/** While the mirrors of a car are drawn the world goes into their picture. */
+	@com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "getMainRenderTarget", at = @At("RETURN"))
+	private com.mojang.blaze3d.pipeline.RenderTarget fgf$mirror(com.mojang.blaze3d.pipeline.RenderTarget main) {
+		return dev.fgf.cars.Mirror.target(main);
+	}
+
 	@Inject(method = "runTick", at = @At("TAIL"))
 	private void fgf$frame(boolean tick, CallbackInfo ci) {
 		FrameStats.frame();
@@ -33,7 +39,7 @@ public abstract class MinecraftMixin {
 	/** The title screen is ours, every other screen stays. */
 	@ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
 	private Screen fgf$title(Screen next) {
-		next = dev.fgf.menu.MenuScreen.replace(next);
+		next = dev.fgf.menu.MenuScreen.replace(dev.fgf.menu.BetaGate.guard(next));
 		dev.fgf.menu.Change.screen(screen, next);
 		return next;
 	}

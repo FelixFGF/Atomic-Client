@@ -43,7 +43,7 @@ final class Curtain extends JPanel {
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 		g.drawImage(picture, 0, 0, w, h, null);
-		g.setColor(new Color(12, 11, 20, (int) (205 * in)));
+		g.setColor(new Color(9, 13, 18, (int) (205 * in)));
 		g.fillRect(0, 0, w, h);
 		g.setComposite(AlphaComposite.SrcOver.derive(in));
 		float r = 24 * s, cx = w / 2f, cy = h / 2f - 16 * s;
@@ -65,7 +65,7 @@ final class Curtain extends JPanel {
 		g.fill(new java.awt.geom.Ellipse2D.Float(cx - c, cy - c, 2 * c, 2 * c));
 		g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, Math.round(13 * s)));
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setColor(new Color(243, 241, 251));
+		g.setColor(new Color(240, 247, 251));
 		g.drawString(text, cx - g.getFontMetrics().stringWidth(text) / 2f, cy + r + 30 * s);
 	}
 

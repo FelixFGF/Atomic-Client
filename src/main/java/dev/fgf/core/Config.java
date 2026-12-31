@@ -108,12 +108,22 @@ public final class Config {
 		apply(upgrade(read(dir.resolve("profiles").resolve(name + ".json"))));
 	}
 
-	private static final int VERSION = 9;
+	private static final int VERSION = 11;
 
 	/** Old profiles hold every value, also untouched ones. Settings that got a new meaning start with their new default once. */
 	static JsonObject upgrade(JsonObject p) {
 		int v = p.has("_version") ? p.get("_version").getAsInt() : 1;
 		if (p.isEmpty() || v >= VERSION) return p;
+		// beat rings and own hit sparks are off from now on, the aura starts in ice. Whoever wants them switches them on again.
+		for (String id : new String[]{"beat_fx", "hit_fx"}) if (p.get(id) instanceof JsonObject o) o.addProperty("on", false);
+		if (p.get("aura") instanceof JsonObject o && string(o, "palette", "").equals("Christmas")) o.remove("palette");
+		if (v >= 10) return p;
+		if (p.get("emotes") instanceof JsonObject o && string(o, "models", "").equals("Smooth")) o.remove("models"); // was the old default, stored for everybody
+		for (String id : new String[]{"hat", "back"}) if (p.get(id) instanceof JsonObject o && dev.fgf.look.Wear.GONE.contains(string(o, "kind", ""))) {
+			o.remove("kind");
+			o.addProperty("on", false);
+		}
+		if (v >= 9) return p;
 		for (String id : new String[]{"mist", "fog"}) if (p.get(id) instanceof JsonObject o) o.addProperty("on", false); // the preset "Pretty" used to switch fog on
 		if (v >= 8) return p;
 		for (String on : new String[]{"voice", "picture_upload"}) if (p.get(on) instanceof JsonObject o) o.addProperty("on", true);
@@ -240,7 +250,9 @@ public final class Config {
 			o.add("blocked", new JsonArray());
 			servers().add(h, o);
 		}
-		return servers().getAsJsonObject(h);
+		JsonObject o = servers().getAsJsonObject(h);
+		if (!o.has("blocked")) o.add("blocked", new JsonArray()); // rules written by hand may lack it
+		return o;
 	}
 
 	public static void removeServerRule(String address) {

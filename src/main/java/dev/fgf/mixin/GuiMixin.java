@@ -36,6 +36,16 @@ public abstract class GuiMixin {
 		if (!Vanilla.scoreboard.on() || !Vanilla.scoreboard.option.v) original.call(g, font, text, x, y, color, shadow);
 	}
 
+	@Inject(method = "setTitle", at = @At("HEAD"), require = 1)
+	private void fgf$title(Component title, CallbackInfo ci) {
+		if (title != null) dev.fgf.media.ClipEvents.text(title.getString());
+	}
+
+	@Inject(method = "setSubtitle", at = @At("HEAD"), require = 1)
+	private void fgf$subtitle(Component title, CallbackInfo ci) {
+		if (title != null) dev.fgf.media.ClipEvents.text(title.getString());
+	}
+
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void fgf$scale(GuiGraphics g, DeltaTracker delta, CallbackInfo ci) {
 		if (dev.fgf.look.Crown.active()) {

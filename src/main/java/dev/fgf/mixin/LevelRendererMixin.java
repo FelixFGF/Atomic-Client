@@ -30,6 +30,11 @@ public abstract class LevelRendererMixin {
 		Project.set(camera, view, projection);
 	}
 
+	@Inject(method = "method_62214", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = "ldc=renderFeatures"))
+	private void fgf$cosmetics(CallbackInfo ci) {
+		dev.fgf.render.Instances.solids();
+	}
+
 	/** Own colour and width of the block frame, not in high contrast mode. */
 	@ModifyArgs(method = "renderBlockOutline", at = @At(value = "INVOKE", ordinal = 1, target = "Lnet/minecraft/client/renderer/LevelRenderer;renderHitOutline(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;DDDLnet/minecraft/client/renderer/state/BlockOutlineRenderState;IF)V"))
 	private void fgf$outline(Args args) {

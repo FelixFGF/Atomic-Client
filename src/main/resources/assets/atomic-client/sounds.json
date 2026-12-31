@@ -167,5 +167,539 @@
         "stream": true
       }
     ]
+  },
+  "keys.blue_down1": {
+    "sounds": [{ "name": "atomic-client:keys/blue_down1" }]
+  },
+  "keys.blue_down2": {
+    "sounds": [{ "name": "atomic-client:keys/blue_down2" }]
+  },
+  "keys.blue_down3": {
+    "sounds": [{ "name": "atomic-client:keys/blue_down3" }]
+  },
+  "keys.blue_down4": {
+    "sounds": [{ "name": "atomic-client:keys/blue_down4" }]
+  },
+  "keys.blue_up1": {
+    "sounds": [{ "name": "atomic-client:keys/blue_up1" }]
+  },
+  "keys.blue_up2": {
+    "sounds": [{ "name": "atomic-client:keys/blue_up2" }]
+  },
+  "keys.brown_down1": {
+    "sounds": [{ "name": "atomic-client:keys/brown_down1" }]
+  },
+  "keys.brown_down2": {
+    "sounds": [{ "name": "atomic-client:keys/brown_down2" }]
+  },
+  "keys.brown_down3": {
+    "sounds": [{ "name": "atomic-client:keys/brown_down3" }]
+  },
+  "keys.brown_down4": {
+    "sounds": [{ "name": "atomic-client:keys/brown_down4" }]
+  },
+  "keys.brown_up1": {
+    "sounds": [{ "name": "atomic-client:keys/brown_up1" }]
+  },
+  "keys.brown_up2": {
+    "sounds": [{ "name": "atomic-client:keys/brown_up2" }]
+  },
+  "keys.red_down1": {
+    "sounds": [{ "name": "atomic-client:keys/red_down1" }]
+  },
+  "keys.red_down2": {
+    "sounds": [{ "name": "atomic-client:keys/red_down2" }]
+  },
+  "keys.red_down3": {
+    "sounds": [{ "name": "atomic-client:keys/red_down3" }]
+  },
+  "keys.red_down4": {
+    "sounds": [{ "name": "atomic-client:keys/red_down4" }]
+  },
+  "keys.red_up1": {
+    "sounds": [{ "name": "atomic-client:keys/red_up1" }]
+  },
+  "keys.red_up2": {
+    "sounds": [{ "name": "atomic-client:keys/red_up2" }]
+  },
+  "keys.creamy_down1": {
+    "sounds": [{ "name": "atomic-client:keys/creamy_down1" }]
+  },
+  "keys.creamy_down2": {
+    "sounds": [{ "name": "atomic-client:keys/creamy_down2" }]
+  },
+  "keys.creamy_down3": {
+    "sounds": [{ "name": "atomic-client:keys/creamy_down3" }]
+  },
+  "keys.creamy_down4": {
+    "sounds": [{ "name": "atomic-client:keys/creamy_down4" }]
+  },
+  "keys.creamy_up1": {
+    "sounds": [{ "name": "atomic-client:keys/creamy_up1" }]
+  },
+  "keys.creamy_up2": {
+    "sounds": [{ "name": "atomic-client:keys/creamy_up2" }]
+  },
+  "keys.typewriter_down1": {
+    "sounds": [{ "name": "atomic-client:keys/typewriter_down1" }]
+  },
+  "keys.typewriter_down2": {
+    "sounds": [{ "name": "atomic-client:keys/typewriter_down2" }]
+  },
+  "keys.typewriter_down3": {
+    "sounds": [{ "name": "atomic-client:keys/typewriter_down3" }]
+  },
+  "keys.typewriter_down4": {
+    "sounds": [{ "name": "atomic-client:keys/typewriter_down4" }]
+  },
+  "keys.typewriter_up1": {
+    "sounds": [{ "name": "atomic-client:keys/typewriter_up1" }]
+  },
+  "keys.typewriter_up2": {
+    "sounds": [{ "name": "atomic-client:keys/typewriter_up2" }]
+  },
+  "keys.bubble_down1": {
+    "sounds": [{ "name": "atomic-client:keys/bubble_down1" }]
+  },
+  "keys.bubble_down2": {
+    "sounds": [{ "name": "atomic-client:keys/bubble_down2" }]
+  },
+  "keys.bubble_down3": {
+    "sounds": [{ "name": "atomic-client:keys/bubble_down3" }]
+  },
+  "keys.bubble_down4": {
+    "sounds": [{ "name": "atomic-client:keys/bubble_down4" }]
+  },
+  "keys.bubble_up1": {
+    "sounds": [{ "name": "atomic-client:keys/bubble_up1" }]
+  },
+  "keys.bubble_up2": {
+    "sounds": [{ "name": "atomic-client:keys/bubble_up2" }]
+  },
+  "keys.sticky_down1": {
+    "sounds": [{ "name": "atomic-client:keys/sticky_down1" }]
+  },
+  "keys.sticky_down2": {
+    "sounds": [{ "name": "atomic-client:keys/sticky_down2" }]
+  },
+  "keys.sticky_down3": {
+    "sounds": [{ "name": "atomic-client:keys/sticky_down3" }]
+  },
+  "keys.sticky_down4": {
+    "sounds": [{ "name": "atomic-client:keys/sticky_down4" }]
+  },
+  "keys.sticky_up1": {
+    "sounds": [{ "name": "atomic-client:keys/sticky_up1" }]
+  },
+  "keys.sticky_up2": {
+    "sounds": [{ "name": "atomic-client:keys/sticky_up2" }]
+  },
+  "keys.soft_down1": {
+    "sounds": [{ "name": "atomic-client:keys/soft_down1" }]
+  },
+  "keys.soft_down2": {
+    "sounds": [{ "name": "atomic-client:keys/soft_down2" }]
+  },
+  "keys.soft_down3": {
+    "sounds": [{ "name": "atomic-client:keys/soft_down3" }]
+  },
+  "keys.soft_down4": {
+    "sounds": [{ "name": "atomic-client:keys/soft_down4" }]
+  },
+  "keys.soft_up1": {
+    "sounds": [{ "name": "atomic-client:keys/soft_up1" }]
+  },
+  "keys.soft_up2": {
+    "sounds": [{ "name": "atomic-client:keys/soft_up2" }]
+  },
+  "keys.glass_down1": {
+    "sounds": [{ "name": "atomic-client:keys/glass_down1" }]
+  },
+  "keys.glass_down2": {
+    "sounds": [{ "name": "atomic-client:keys/glass_down2" }]
+  },
+  "keys.glass_down3": {
+    "sounds": [{ "name": "atomic-client:keys/glass_down3" }]
+  },
+  "keys.glass_down4": {
+    "sounds": [{ "name": "atomic-client:keys/glass_down4" }]
+  },
+  "keys.glass_up1": {
+    "sounds": [{ "name": "atomic-client:keys/glass_up1" }]
+  },
+  "keys.glass_up2": {
+    "sounds": [{ "name": "atomic-client:keys/glass_up2" }]
+  },
+  "keys.wood_down1": {
+    "sounds": [{ "name": "atomic-client:keys/wood_down1" }]
+  },
+  "keys.wood_down2": {
+    "sounds": [{ "name": "atomic-client:keys/wood_down2" }]
+  },
+  "keys.wood_down3": {
+    "sounds": [{ "name": "atomic-client:keys/wood_down3" }]
+  },
+  "keys.wood_down4": {
+    "sounds": [{ "name": "atomic-client:keys/wood_down4" }]
+  },
+  "keys.wood_up1": {
+    "sounds": [{ "name": "atomic-client:keys/wood_up1" }]
+  },
+  "keys.wood_up2": {
+    "sounds": [{ "name": "atomic-client:keys/wood_up2" }]
+  },
+  "mouse.light_down1": {
+    "sounds": [{ "name": "atomic-client:mouse/light_down1" }]
+  },
+  "mouse.light_down2": {
+    "sounds": [{ "name": "atomic-client:mouse/light_down2" }]
+  },
+  "mouse.light_down3": {
+    "sounds": [{ "name": "atomic-client:mouse/light_down3" }]
+  },
+  "mouse.light_down4": {
+    "sounds": [{ "name": "atomic-client:mouse/light_down4" }]
+  },
+  "mouse.light_up1": {
+    "sounds": [{ "name": "atomic-client:mouse/light_up1" }]
+  },
+  "mouse.light_up2": {
+    "sounds": [{ "name": "atomic-client:mouse/light_up2" }]
+  },
+  "mouse.light_wheel1": {
+    "sounds": [{ "name": "atomic-client:mouse/light_wheel1" }]
+  },
+  "mouse.light_wheel2": {
+    "sounds": [{ "name": "atomic-client:mouse/light_wheel2" }]
+  },
+  "mouse.light_wheel3": {
+    "sounds": [{ "name": "atomic-client:mouse/light_wheel3" }]
+  },
+  "mouse.deep_down1": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_down1" }]
+  },
+  "mouse.deep_down2": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_down2" }]
+  },
+  "mouse.deep_down3": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_down3" }]
+  },
+  "mouse.deep_down4": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_down4" }]
+  },
+  "mouse.deep_up1": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_up1" }]
+  },
+  "mouse.deep_up2": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_up2" }]
+  },
+  "mouse.deep_wheel1": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_wheel1" }]
+  },
+  "mouse.deep_wheel2": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_wheel2" }]
+  },
+  "mouse.deep_wheel3": {
+    "sounds": [{ "name": "atomic-client:mouse/deep_wheel3" }]
+  },
+  "mouse.snap_down1": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_down1" }]
+  },
+  "mouse.snap_down2": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_down2" }]
+  },
+  "mouse.snap_down3": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_down3" }]
+  },
+  "mouse.snap_down4": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_down4" }]
+  },
+  "mouse.snap_up1": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_up1" }]
+  },
+  "mouse.snap_up2": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_up2" }]
+  },
+  "mouse.snap_wheel1": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_wheel1" }]
+  },
+  "mouse.snap_wheel2": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_wheel2" }]
+  },
+  "mouse.snap_wheel3": {
+    "sounds": [{ "name": "atomic-client:mouse/snap_wheel3" }]
+  },
+  "mouse.pop_down1": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_down1" }]
+  },
+  "mouse.pop_down2": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_down2" }]
+  },
+  "mouse.pop_down3": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_down3" }]
+  },
+  "mouse.pop_down4": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_down4" }]
+  },
+  "mouse.pop_up1": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_up1" }]
+  },
+  "mouse.pop_up2": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_up2" }]
+  },
+  "mouse.pop_wheel1": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_wheel1" }]
+  },
+  "mouse.pop_wheel2": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_wheel2" }]
+  },
+  "mouse.pop_wheel3": {
+    "sounds": [{ "name": "atomic-client:mouse/pop_wheel3" }]
+  },
+  "mouse.sticky_down1": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_down1" }]
+  },
+  "mouse.sticky_down2": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_down2" }]
+  },
+  "mouse.sticky_down3": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_down3" }]
+  },
+  "mouse.sticky_down4": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_down4" }]
+  },
+  "mouse.sticky_up1": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_up1" }]
+  },
+  "mouse.sticky_up2": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_up2" }]
+  },
+  "mouse.sticky_wheel1": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_wheel1" }]
+  },
+  "mouse.sticky_wheel2": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_wheel2" }]
+  },
+  "mouse.sticky_wheel3": {
+    "sounds": [{ "name": "atomic-client:mouse/sticky_wheel3" }]
+  },
+  "mouse.soft_down1": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_down1" }]
+  },
+  "mouse.soft_down2": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_down2" }]
+  },
+  "mouse.soft_down3": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_down3" }]
+  },
+  "mouse.soft_down4": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_down4" }]
+  },
+  "mouse.soft_up1": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_up1" }]
+  },
+  "mouse.soft_up2": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_up2" }]
+  },
+  "mouse.soft_wheel1": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_wheel1" }]
+  },
+  "mouse.soft_wheel2": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_wheel2" }]
+  },
+  "mouse.soft_wheel3": {
+    "sounds": [{ "name": "atomic-client:mouse/soft_wheel3" }]
+  },
+  "cars.gt3_idle": {
+    "sounds": [{ "name": "atomic-client:cars/gt3_idle", "attenuation_distance": 24 }]
+  },
+  "cars.gt3_low": {
+    "sounds": [{ "name": "atomic-client:cars/gt3_low", "attenuation_distance": 48 }]
+  },
+  "cars.gt3_mid": {
+    "sounds": [{ "name": "atomic-client:cars/gt3_mid", "attenuation_distance": 48 }]
+  },
+  "cars.gt3_high": {
+    "sounds": [{ "name": "atomic-client:cars/gt3_high", "attenuation_distance": 48 }]
+  },
+  "cars.gt3_start": {
+    "sounds": [{ "name": "atomic-client:cars/gt3_start", "attenuation_distance": 48 }]
+  },
+  "cars.m5_idle": {
+    "sounds": [{ "name": "atomic-client:cars/m5_idle", "attenuation_distance": 24 }]
+  },
+  "cars.m5_low": {
+    "sounds": [{ "name": "atomic-client:cars/m5_low", "attenuation_distance": 48 }]
+  },
+  "cars.m5_mid": {
+    "sounds": [{ "name": "atomic-client:cars/m5_mid", "attenuation_distance": 48 }]
+  },
+  "cars.m5_high": {
+    "sounds": [{ "name": "atomic-client:cars/m5_high", "attenuation_distance": 48 }]
+  },
+  "cars.m5_start": {
+    "sounds": [{ "name": "atomic-client:cars/m5_start", "attenuation_distance": 48 }]
+  },
+  "cars.agera_idle": {
+    "sounds": [{ "name": "atomic-client:cars/agera_idle", "attenuation_distance": 24 }]
+  },
+  "cars.agera_low": {
+    "sounds": [{ "name": "atomic-client:cars/agera_low", "attenuation_distance": 48 }]
+  },
+  "cars.agera_mid": {
+    "sounds": [{ "name": "atomic-client:cars/agera_mid", "attenuation_distance": 48 }]
+  },
+  "cars.agera_high": {
+    "sounds": [{ "name": "atomic-client:cars/agera_high", "attenuation_distance": 48 }]
+  },
+  "cars.agera_start": {
+    "sounds": [{ "name": "atomic-client:cars/agera_start", "attenuation_distance": 48 }]
+  },
+  "cars.sls_idle": {
+    "sounds": [{ "name": "atomic-client:cars/sls_idle", "attenuation_distance": 24 }]
+  },
+  "cars.sls_low": {
+    "sounds": [{ "name": "atomic-client:cars/sls_low", "attenuation_distance": 48 }]
+  },
+  "cars.sls_mid": {
+    "sounds": [{ "name": "atomic-client:cars/sls_mid", "attenuation_distance": 48 }]
+  },
+  "cars.sls_high": {
+    "sounds": [{ "name": "atomic-client:cars/sls_high", "attenuation_distance": 48 }]
+  },
+  "cars.sls_start": {
+    "sounds": [{ "name": "atomic-client:cars/sls_start", "attenuation_distance": 48 }]
+  },
+  "cars.gear": {
+    "sounds": [{ "name": "atomic-client:cars/gear" }]
+  },
+  "cars.blowoff": {
+    "sounds": [{ "name": "atomic-client:cars/blowoff", "attenuation_distance": 48 }]
+  },
+  "cars.crackle1": {
+    "sounds": [{ "name": "atomic-client:cars/crackle1", "attenuation_distance": 48 }]
+  },
+  "cars.crackle2": {
+    "sounds": [{ "name": "atomic-client:cars/crackle2", "attenuation_distance": 48 }]
+  },
+  "cars.crackle3": {
+    "sounds": [{ "name": "atomic-client:cars/crackle3", "attenuation_distance": 48 }]
+  },
+  "cars.crackle4": {
+    "sounds": [{ "name": "atomic-client:cars/crackle4", "attenuation_distance": 48 }]
+  },
+  "cars.away": {
+    "sounds": [{ "name": "atomic-client:cars/away" }]
+  },
+  "cars.come": {
+    "sounds": [{ "name": "atomic-client:cars/come" }]
+  },
+  "cars.pit_lift": {
+    "sounds": [{ "name": "atomic-client:cars/pit_lift" }]
+  },
+  "cars.pit_drop": {
+    "sounds": [{ "name": "atomic-client:cars/pit_drop" }]
+  },
+  "cars.pit_wrench": {
+    "sounds": [{ "name": "atomic-client:cars/pit_wrench" }]
+  },
+  "cars.pit_weld": {
+    "sounds": [{ "name": "atomic-client:cars/pit_weld" }]
+  },
+  "cars.pit_shine": {
+    "sounds": [{ "name": "atomic-client:cars/pit_shine" }]
+  },
+  "cars.pit_hit1": {
+    "sounds": [{ "name": "atomic-client:cars/pit_hit1" }]
+  },
+  "cars.pit_hit2": {
+    "sounds": [{ "name": "atomic-client:cars/pit_hit2" }]
+  },
+  "cars.pit_hit3": {
+    "sounds": [{ "name": "atomic-client:cars/pit_hit3" }]
+  },
+  "cars.door_open": {
+    "sounds": [{ "name": "atomic-client:cars/door_open" }]
+  },
+  "cars.door_close": {
+    "sounds": [{ "name": "atomic-client:cars/door_close" }]
+  },
+  "cars.lid_open": {
+    "sounds": [{ "name": "atomic-client:cars/lid_open" }]
+  },
+  "cars.lid_close": {
+    "sounds": [{ "name": "atomic-client:cars/lid_close" }]
+  },
+  "cars.horn": {
+    "sounds": [{ "name": "atomic-client:cars/horn", "attenuation_distance": 48 }]
+  },
+  "cars.indicator_tick": {
+    "sounds": [{ "name": "atomic-client:cars/indicator_tick" }]
+  },
+  "cars.indicator_tock": {
+    "sounds": [{ "name": "atomic-client:cars/indicator_tock" }]
+  },
+  "cars.wiper": {
+    "sounds": [{ "name": "atomic-client:cars/wiper" }]
+  },
+  "cars.window_loop": {
+    "sounds": [{ "name": "atomic-client:cars/window_loop" }]
+  },
+  "cars.crash_small": {
+    "sounds": [{ "name": "atomic-client:cars/crash_small", "attenuation_distance": 48 }]
+  },
+  "cars.crash_large": {
+    "sounds": [{ "name": "atomic-client:cars/crash_large", "attenuation_distance": 48 }]
+  },
+  "cars.roll_asphalt": {
+    "sounds": [{ "name": "atomic-client:cars/roll_asphalt" }]
+  },
+  "cars.roll_earth": {
+    "sounds": [{ "name": "atomic-client:cars/roll_earth" }]
+  },
+  "cars.roll_grass": {
+    "sounds": [{ "name": "atomic-client:cars/roll_grass" }]
+  },
+  "cars.roll_sand": {
+    "sounds": [{ "name": "atomic-client:cars/roll_sand" }]
+  },
+  "cars.roll_gravel": {
+    "sounds": [{ "name": "atomic-client:cars/roll_gravel" }]
+  },
+  "cars.roll_snow": {
+    "sounds": [{ "name": "atomic-client:cars/roll_snow" }]
+  },
+  "cars.roll_ice": {
+    "sounds": [{ "name": "atomic-client:cars/roll_ice" }]
+  },
+  "cars.roll_wood": {
+    "sounds": [{ "name": "atomic-client:cars/roll_wood" }]
+  },
+  "cars.roll_glass": {
+    "sounds": [{ "name": "atomic-client:cars/roll_glass" }]
+  },
+  "cars.roll_metal": {
+    "sounds": [{ "name": "atomic-client:cars/roll_metal" }]
+  },
+  "cars.roll_water": {
+    "sounds": [{ "name": "atomic-client:cars/roll_water" }]
+  },
+  "cars.slip_hard": {
+    "sounds": [{ "name": "atomic-client:cars/slip_hard", "attenuation_distance": 48 }]
+  },
+  "cars.slip_loose": {
+    "sounds": [{ "name": "atomic-client:cars/slip_loose" }]
+  },
+  "cars.slip_ice": {
+    "sounds": [{ "name": "atomic-client:cars/slip_ice" }]
+  },
+  "cars.wind": {
+    "sounds": [{ "name": "atomic-client:cars/wind" }]
+  },
+  "cars.radio": {
+    "sounds": [{ "name": "atomic-client:cars/radio", "attenuation_distance": 44 }]
+  },
+  "cars.radio_low": {
+    "sounds": [{ "name": "atomic-client:cars/radio_low", "attenuation_distance": 36 }]
   }
 }

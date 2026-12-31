@@ -9,20 +9,28 @@
 import { prove, official } from './proof.js';
 import { RELEASES } from './releases.js';
 import { web } from './pictures.js';
-import { award, blank, claim, view } from './progress.js';
+import { OWNER_NAME, questAward, adminSet, award, betaKind, blank, claim, view } from './progress.js';
 export { Pictures } from './pictures.js';
 
 const MAX_USERS = 2000, MAX_MESSAGE = 16384, MAX_SEEN = 250, PER_SECOND = 60, ASKS = 8, MAX_FRIENDS = 250, FLOOD = 2000, MAX_PIPES = 200, MAX_CHUNK = 1 << 20;
-const NOTES = new Set(['world', 'knock', 'offer', 'msg', 'came']); // msg: chat between friends, passed on and never stored
+const NOTES = new Set(['world', 'knock', 'offer', 'msg', 'came', 'cars']); // msg: chat between friends, passed on and never stored
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const secret = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const ids = (s, max) => s.split(',').filter(x => UUID.test(x)).slice(0, max).map(x => x.toLowerCase());
 const emote = s => s.split(';')[8] ?? '';
-const OWNER_NAME = 'FelixFGF', OWNER = 9, MAX_RANKS = 1000;
+const CIRCLE = 8, CARS = 8, CAR_RATE = 12, CAR_VIEWERS = 40; // people in one emote; cars of one player, their updates a second and who gets them
+const CAR = /^c2;\d{1,3};[a-z0-9]{1,12}(;-?\d{1,9}(\.\d{1,3})?){17};(\w{0,16});(\w{1,16});\w{0,16}$/; // the text of CarState.java: 17 numbers, driver, owner, dimension
+const PAIRS = new Set(['high_five', 'fist_bump', 'handshake', 'high_ten', 'hug']); // emotes for two
+const OWNER = 9, MAX_RANKS = 1000;
+// beta capes: which kind of tester may wear them. The Owner cape is in NEEDS: rank 9 exists only for the first account that proved the owner name.
+const BETA_CAPES = { 'Beta Tester': ['closed', 'public'], 'Closed Beta': ['closed'], 'Public Beta': ['public'] };
 // things that belong to a rank, a higher rank may wear the things of the lower ones. Nothing else depends on ranks.
-const NEEDS = { Developer: OWNER, Creator: 5, 'Co-Creator': 4, 'Idea bulb': 4, Nucleus: 3, 'Nucleus orbit': 3, VIP: 2, 'VIP crown': 2, Supporter: 1, 'Supporter spark': 1 };
+const NEEDS = { Owner: OWNER, Developer: OWNER, Media: 5, Creator: 5, 'Co-Creator': 4, 'Idea bulb': 4, Nucleus: 3, 'Nucleus orbit': 3, VIP: 2, 'VIP crown': 2, Supporter: 1, 'Supporter spark': 1 };
+
+/** Where a beta build may lie. The client checks the same list before it opens anything. */
+const BUILD = /^https:\/\/(atomic-relay\.felixfgf-live\.workers\.dev|atomic-mc\.netlify\.app|modrinth\.com\/(project|mod)\/atomic-client|dsc\.gg\/atomic-client)(\/[\w.~+/-]*)?$/;
 
 export default {
 	async fetch(request, env, context) {
@@ -39,12 +47,21 @@ export default {
 		}
 		if (request.method === 'GET' && (path === '/api/players' || path.startsWith('/api/player/'))) {
 			const names = path === '/api/players' ? new URL(request.url).searchParams.get('names') ?? '' : decodeURIComponent(path.slice(12));
-			return hub().fetch(new Request('https://hub/internal/players?names=' + encodeURIComponent(names.slice(0, 700))));
+			const res = await hub().fetch(new Request('https://hub/internal/players?names=' + encodeURIComponent(names.slice(0, 700))));
+			if (names !== OWNER_NAME || !res.ok) return res;
+			return new Response(JSON.stringify((await res.json()).map(p => ({ ...p, owner: true }))), res); // here and not only in the hub: that keeps its old code for a while after a deploy
 		}
-		if (request.method === 'POST' && (path === '/api/xp' || path === '/api/premium')) {
+		if (request.method === 'POST' && (path === '/api/xp' || path === '/api/premium' || path === '/api/beta')) {
 			const given = new TextEncoder().encode(request.headers.get('authorization') ?? ''), want = new TextEncoder().encode('Bearer ' + (env.CREATOR_SECRET ?? ''));
 			if (!env.CREATOR_SECRET || given.length !== want.length || !crypto.subtle.timingSafeEqual(given, want)) return new Response(null, { status: 401 });
 			return hub().fetch(new Request('https://hub/internal/' + path.slice(5), { method: 'POST', body: (await request.text()).slice(0, 200), headers: { 'x-internal': env.CREATOR_SECRET } }));
+		}
+		if (path === '/api/beta-build') { // the newest beta build: everybody reads it, only the bot sets it
+			if (request.method === 'GET') return hub().fetch(new Request('https://hub/internal/beta-build'));
+			if (request.method !== 'POST') return new Response(null, { status: 405 });
+			const given = new TextEncoder().encode(request.headers.get('authorization') ?? ''), want = new TextEncoder().encode('Bearer ' + (env.CREATOR_SECRET ?? ''));
+			if (!env.CREATOR_SECRET || given.length !== want.length || !crypto.subtle.timingSafeEqual(given, want)) return new Response(null, { status: 401 });
+			return hub().fetch(new Request('https://hub/internal/beta-build', { method: 'POST', body: (await request.text()).slice(0, 500), headers: { 'x-internal': env.CREATOR_SECRET } }));
 		}
 		if (request.method === 'GET' && new URL(request.url).pathname === '/api/creators') return env.HUB.get(env.HUB.idFromName('hub')).fetch(new Request('https://hub/internal/creators'));
 		if (request.method === 'POST' && new URL(request.url).pathname === '/api/creator') {
@@ -179,8 +196,37 @@ export class Hub {
 	record(name) {
 		const low = name.toLowerCase();
 		let p = this.progress.get(low);
-		if (!p && this.progress.size < 20000) this.progress.set(low, p = blank());
+		if (!p && this.progress.size < 20000) this.progress.set(low, p = { ...blank(), name });
 		return p;
+	}
+
+	/** The people the owner can pick on the developer page: online ones, ranked ones, beta testers, linked ones, and whoever matches the search. At most 60. */
+	people(query) {
+		const q = query.toLowerCase(), now = Date.now(), seen = new Map(), rank = new Map();
+		for (const r of this.ranks.values()) rank.set(r.name.toLowerCase(), r);
+		const online = new Map([...this.users.values()].map(u => [u.name.toLowerCase(), u]));
+		const add = (low, name) => { if (!seen.has(low) && /^\w{2,16}$/.test(name)) seen.set(low, name); };
+		for (const [low, u] of online) if (!q || low.includes(q)) add(low, u.name);
+		for (const [low, r] of rank) if (!q || low.includes(q)) add(low, r.name);
+		for (const [low, p] of this.progress) if (q ? low.includes(q) : p.beta || p.premium || p.discordId) add(low, p.name ?? low);
+		return [...seen].map(([low, name]) => {
+			const p = this.progress.get(low) ?? blank(), v = view(name, p, now), u = online.get(low);
+			return [name, u ? 1 : 0, u?.rank ?? rank.get(low)?.rank ?? 0, v.level, v.xp, v.tier, p.premium ? 1 : 0, p.beta ? 1 : 0, p.discord ?? ''].join(',');
+		}).sort((a, b) => b.split(',')[1] - a.split(',')[1] || a.localeCompare(b)).slice(0, 60);
+	}
+
+	/** One admin edit from the owner's game. */
+	admin(name, field, value) {
+		if (!/^\w{2,16}$/.test(name)) return false;
+		const p = this.record(name);
+		if (!p || !adminSet(p, field, value, Date.now())) return false;
+		this.storage.put('progress', this.progress);
+		return true;
+	}
+
+	quest(name, id, amount) {
+		const p = this.record(name);
+		if (p && questAward(p, id, amount, Date.now())) this.storage.put('progress', this.progress);
 	}
 
 	give(name, source, amount) {
@@ -220,12 +266,42 @@ export class Hub {
 			for (const n of (url.searchParams.get('names') ?? '').split(',').slice(0, 40)) if (/^\w{2,16}$/.test(n)) out.push(view(n, this.progress.get(n.toLowerCase()) ?? blank(), now));
 			return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
 		}
+		if (url.pathname === '/internal/beta-build') {
+			if (request.method === 'GET') {
+				const b = await this.storage.get('beta-build');
+				return b ? new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } }) : new Response(null, { status: 404 });
+			}
+			if (!this.env.CREATOR_SECRET || request.headers.get('x-internal') !== this.env.CREATOR_SECRET) return new Response(null, { status: 401 });
+			let b;
+			try { b = JSON.parse(await request.text()); } catch { return new Response('bad json', { status: 400 }); }
+			if (b?.action === 'remove') { await this.storage.put('beta-build', null); return new Response('ok'); }
+			if (typeof b?.version !== 'string' || !/^\d+\.\d+\.\d+[\w.+-]{0,30}$/.test(b.version)) return new Response('bad version', { status: 400 });
+			if (typeof b.link !== 'string' || b.link.length > 300 || b.link.includes('..') || !BUILD.test(b.link)) return new Response('bad link', { status: 400 });
+			await this.storage.put('beta-build', { version: b.version, link: b.link });
+			return new Response('ok');
+		}
 		if (url.pathname.startsWith('/internal/link/')) return this.link(url.pathname.slice(15), request);
-		if (url.pathname === '/internal/xp' || url.pathname === '/internal/premium') {
+		if (url.pathname === '/internal/xp' || url.pathname === '/internal/premium' || url.pathname === '/internal/beta') {
 			if (!this.env.CREATOR_SECRET || request.headers.get('x-internal') !== this.env.CREATOR_SECRET) return new Response(null, { status: 401 });
 			let body;
 			try { body = JSON.parse(await request.text()); } catch { return new Response('bad json', { status: 400 }); }
 			if (typeof body?.name !== 'string' || !/^\w{2,16}$/.test(body.name)) return new Response('bad name', { status: 400 });
+			if (url.pathname === '/internal/beta') { // the beta tester programme, kept on the player's record: no rank is touched
+				const remove = body.action === 'remove', p = remove ? this.progress.get(body.name.toLowerCase()) : this.record(body.name);
+				if (!remove && !p) return new Response('full', { status: 507 });
+				if (!remove && body.discordId !== undefined && !/^\d{5,25}$/.test(String(body.discordId))) return new Response('bad id', { status: 400 });
+				if (p) {
+					if (!remove && !p.beta) p.betaAt = Date.now(); // the day of the acceptance decides closed or public beta
+					p.beta = !remove;
+					if (remove) {
+						delete p.betaId;
+						delete p.betaAt;
+					}
+					else if (body.discordId !== undefined) p.betaId = String(body.discordId);
+					this.storage.put('progress', this.progress);
+				}
+				return new Response('ok');
+			}
 			if (url.pathname === '/internal/premium') {
 				const p = this.record(body.name);
 				if (!p) return new Response('full', { status: 507 });
@@ -292,13 +368,16 @@ class User {
 		const now = Date.now();
 		if (now - this.window > 1000) {
 			this.window = now;
-			this.count = this.asks = 0;
+			this.count = this.asks = this.carCount = 0;
 		}
 		if (typeof data !== 'string' || data.length > MAX_MESSAGE) return this.end(4004, 'message');
 		// questions only cost an answer: too many stay unanswered. Older clients ask in every frame and must not be thrown out for it.
-		if (/^(FIND|RANKS)\b/.test(data)) {
+		if (/^(FIND|RANKS|PEOPLE)\b/.test(data)) {
 			if (++this.asks > FLOOD) return this.end(4008, 'too fast');
 			if (this.asks > ASKS) return;
+		} else if (data.startsWith('CAR\t')) { // ten a second while driving: too many are dropped, nobody is thrown out for them
+			if (++this.carCount > FLOOD) return this.end(4008, 'too fast');
+			if (this.carCount > CAR_RATE) return;
 		} else if (++this.count > PER_SECOND) return this.end(4008, 'too fast');
 		if (this.stage === 'hello') return data.startsWith('PIPE\t') ? this.pipe(data.slice(5)) : this.hello(data.split('\t'));
 		if (this.stage === 'ready') {
@@ -382,7 +461,7 @@ class User {
 				if (p && claim(p, x)) this.hub.storage.put('progress', this.hub.progress);
 				return;
 			}
-			case 'XP': if ((x === 'kill' || x === 'task') && this.name) this.hub.give(this.name, x, Number(a[2])); return; // the only sources a game may report, limited by progress.js
+			case 'XP': if (x === 'quest' && this.name) { this.hub.quest(this.name, a[2], Number(a[3])); return; } if ((x === 'kill' || x === 'task') && this.name) this.hub.give(this.name, x, Number(a[2])); return; // the only sources a game may report, limited by progress.js
 			case 'SEE': return this.see(new Set(ids(x, MAX_SEEN)));
 			case 'ASK': {
 				const u = [...users.values()].find(u => u !== this && u.name.toLowerCase() === x.toLowerCase());
@@ -419,10 +498,19 @@ class User {
 					if (other && other.seen.has(this.id)) other.send('PIC', this.id, this.name, x);
 				}
 				return;
+			case 'GATHER': // come into my emote: to the Atomic players on the same server, their game asks only those who stand near
+				if (Date.now() - (this.gatherAt ?? 0) < 10_000 || !emote(this.outfit)) return;
+				this.gatherAt = Date.now();
+				for (const o of this.around()) o.send('GATHER', this.id, this.name, emote(this.outfit));
+				return;
+			case 'JOIN': return this.join(x);
+			case 'CAR': return this.drive(x, a.slice(2));
 			case 'SHOT': return this.shot();
 			case 'UNSHOT': return this.unshot(x);
 			case 'PARTY': return this.group(x, a[2] ?? '');
 			case 'RANKS': return this.rank === OWNER ? this.ranks() : undefined;
+			case 'PEOPLE': return this.rank === OWNER ? this.send('PEOPLE', this.hub.people(x.slice(0, 16).replace(/\W/g, '')).join(';')) : undefined;
+			case 'ADMIN': return this.rank === OWNER && (this.hub.admin(x, a[2] ?? '', a[3] ?? '') ? this.send('ADMIN', x, a[2]) : this.send('ADMIN', x, '!' + (a[2] ?? '')));
 			case 'SETRANK': return this.rank === OWNER && /^\w{2,16}$/.test(x) && /^[0-5]$/.test(a[2]) ? this.setRank(x, +a[2]) : undefined;
 		}
 	}
@@ -454,15 +542,56 @@ class User {
 	look(s) {
 		if (s.length > 300) return;
 		this.wish = s;
-		s = s.split(';').map((p, i) => i < 5 && (NEEDS[p] ?? 0) > this.rank ? 'None' : p).join(';');
-		if (emote(s) !== emote(this.outfit)) this.emoteSince = Date.now();
+		const kind = betaKind(this.hub.progress.get(this.name.toLowerCase()) ?? {});
+		s = s.split(';').map((p, i) => i < 5 && ((NEEDS[p] ?? 0) > this.rank || BETA_CAPES[p] !== undefined && !BETA_CAPES[p].includes(kind)) ? 'None' : p).join(';');
+		if (emote(s) !== emote(this.outfit)) {
+			const lead = this.circle && this.hub.users.get(this.circle.id);
+			if (lead && emote(s) && emote(lead.outfit) === emote(s)) this.emoteSince = lead.emoteSince; // the common start
+			else {
+				this.circle = null;
+				this.emoteSince = Date.now();
+			}
+		}
 		this.outfit = s;
 		for (const u of this.hub.users.values()) if (u.seen.has(this.id)) this.show(u);
 	}
 
 	/** Sends this user's look to u, with the age of the emote so everybody dances in step. */
 	show(u) {
-		u.send('USER', this.id, this.name, this.outfit, Date.now() - this.emoteSince, this.rank);
+		u.send('USER', this.id, this.name, this.outfit, Date.now() - this.emoteSince, this.rank, this.circle && emote(this.outfit) ? this.circle.id + ',' + this.circle.seat : '');
+	}
+
+	/** Everybody who has this player in the list and is in the list of this player. */
+	around() {
+		return [...this.seen].map(id => this.hub.users.get(id)).filter(u => u && u !== this && u.seen.has(this.id));
+	}
+
+	/** Into the emote of another player. The relay gives the place in the circle, so all games draw the same one. The look with the emote comes right after. */
+	join(id) {
+		let lead = UUID.test(id) ? this.to(id) : null;
+		if (lead?.circle) lead = this.hub.users.get(lead.circle.id);
+		if (!lead || lead === this || !emote(lead.outfit) || !this.around().includes(lead)) return this.send('SEAT', '');
+		const taken = new Set([...this.hub.users.values()].filter(u => u !== this && u.circle?.id === lead.id && emote(u.outfit)).map(u => u.circle.seat));
+		let seat = 1;
+		while (taken.has(seat)) seat++;
+		if (seat >= CIRCLE || PAIRS.has(emote(lead.outfit)) && seat > 1) return this.send('SEAT', ''); // a pair is two
+		this.circle = { id: lead.id, seat };
+		this.send('SEAT', lead.id, seat, Date.now() - lead.emoteSince, emote(lead.outfit));
+		if (emote(this.outfit) !== emote(lead.outfit)) return;
+		this.emoteSince = lead.emoteSince;
+		for (const u of this.hub.users.values()) if (u.seen.has(this.id)) this.show(u);
+	}
+
+	/** The cars of this player for those who see each other. No car: they are gone. The last text is kept for whoever comes later. */
+	drive(where, cars) {
+		const me = this.name.toLowerCase();
+		if (!/^[a-z0-9_.:\/-]{1,80}$/.test(where) || cars.length > CARS) return;
+		for (const c of cars) {
+			const m = CAR.exec(c);
+			if (!m || m[4].toLowerCase() !== me || m[3] && m[3].toLowerCase() !== me) return;
+		}
+		this.cars = cars.length ? [where, ...cars] : null;
+		for (const u of this.around().slice(0, CAR_VIEWERS)) u.send('CAR', this.id, where, ...cars);
 	}
 
 	/** Only for the owner: everybody with a rank. */
@@ -489,7 +618,11 @@ class User {
 		this.seen = now;
 		for (const t of now) {
 			const u = this.hub.users.get(t);
-			if (u && u !== this && !before.has(t)) u.show(this);
+			if (!u || u === this || before.has(t)) continue;
+			u.show(this);
+			if (!u.seen.has(this.id)) continue; // now both see each other
+			if (u.cars) this.send('CAR', u.id, ...u.cars);
+			if (this.cars) u.send('CAR', this.id, ...this.cars);
 		}
 	}
 

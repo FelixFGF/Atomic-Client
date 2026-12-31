@@ -22,7 +22,8 @@ public abstract class GameRendererMixin {
 
 	@Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
 	private void fgf$zoom(Camera camera, float partial, boolean world, CallbackInfoReturnable<Float> cir) {
-		if (world && dev.fgf.look.Finale.filming()) cir.setReturnValue(dev.fgf.look.Finale.fov(cir.getReturnValue()));
+		if (dev.fgf.cars.Mirror.drawing()) cir.setReturnValue(dev.fgf.cars.Mirror.FOV);
+		else if (world && dev.fgf.look.Finale.filming()) cir.setReturnValue(dev.fgf.look.Finale.fov(cir.getReturnValue()));
 		else if (world) cir.setReturnValue(View.zoom.apply(cir.getReturnValue()) * dev.fgf.render.BeatFx.fov());
 	}
 
@@ -48,6 +49,12 @@ public abstract class GameRendererMixin {
 	@Inject(method = "bobView", at = @At("HEAD"), cancellable = true)
 	private void fgf$bob(com.mojang.blaze3d.vertex.PoseStack pose, float partial, CallbackInfo ci) {
 		if (dev.fgf.view.Calm.bob()) ci.cancel();
+	}
+
+	/** The picture for the mirrors of a car, with the camera of this frame turned round. */
+	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V"))
+	private void fgf$mirror(DeltaTracker delta, boolean tick, CallbackInfo ci) {
+		dev.fgf.core.Safe.run("mirrors", () -> dev.fgf.cars.Mirror.frame((GameRenderer) (Object) this, delta));
 	}
 
 	@Inject(method = "render", at = @At("HEAD"))

@@ -37,9 +37,7 @@ final class VideoCut {
 		int w = 0, h = 0, extra = in.size();
 		var silent = new ArrayList<String>();
 		for (int i = 0; i < in.size(); i++) {
-			Process p = new ProcessBuilder(ffmpeg.toString(), "-hide_banner", "-i", in.get(i).toString()).redirectErrorStream(true).start();
-			String said = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-			p.waitFor(10, TimeUnit.SECONDS);
+			String said = Clips.said(10, ffmpeg.toString(), "-hide_banner", "-i", in.get(i).toString());
 			var size = java.util.regex.Pattern.compile("Video:.*?, (\\d{2,5})x(\\d{2,5})").matcher(said);
 			var length = java.util.regex.Pattern.compile("Duration: (\\d+):(\\d+):(\\d+(\\.\\d+)?)").matcher(said);
 			if (!size.find() || !length.find()) return false;
@@ -87,14 +85,33 @@ final class VideoCut {
 		return Math.min(8_000_000L, (long) (17_000_000 * 8 / Math.max(1, seconds)) - 160_000);
 	}
 
+	/** atempo only takes 0.5 to 2 in older ffmpeg versions, so a slower tempo is chained. */
+	static String tempo(double speed) {
+		var sb = new StringBuilder();
+		double left = speed;
+		while (left < 0.5 - 1e-9) {
+			sb.append("atempo=0.5,");
+			left /= 0.5;
+		}
+		return sb.append(String.format(Locale.ROOT, "atempo=%.4f", left)).toString();
+	}
+
+	/** Cuts a 9:16 picture out of the video around this horizontal centre (0 to 1) and scales it to 1080 x 1920. */
+	static String vertical(double centre) {
+		return String.format(Locale.ROOT, "crop=w='trunc(ih*9/16/2)*2':h=ih:x='max(0,min(iw-ow,iw*%.4f-ow/2))':y=0,scale=1080:1920:flags=lanczos,setsar=1", Math.clamp(centre, 0, 1));
+	}
+
 	static boolean save(Path ffmpeg, Path in, Path out, double from, double to, Edit.Box text, long rate) throws IOException, InterruptedException {
+		return save(ffmpeg, in, out, from, to, text, rate, 1, -1);
+	}
+
+	/** speed 0.25 to 2 for the part; centre 0 to 1 makes a vertical picture, -1 keeps the shape. */
+	static boolean save(Path ffmpeg, Path in, Path out, double from, double to, Edit.Box text, long rate, double speed, double centre) throws IOException, InterruptedException {
 		if (to - from < 0.1 || Files.exists(out)) return false;
 		Path overlay = null;
 		try {
 			if (text != null && !text.text().isBlank()) {
-				Process p = new ProcessBuilder(ffmpeg.toString(), "-hide_banner", "-i", in.toString()).redirectErrorStream(true).start();
-				var size = java.util.regex.Pattern.compile("Video:.*?, (\\d{2,5})x(\\d{2,5})").matcher(new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8));
-				p.waitFor(10, TimeUnit.SECONDS);
+				var size = java.util.regex.Pattern.compile("Video:.*?, (\\d{2,5})x(\\d{2,5})").matcher(Clips.said(10, ffmpeg.toString(), "-hide_banner", "-i", in.toString()));
 				if (!size.find()) return false;
 				var image = new BufferedImage(Integer.parseInt(size.group(1)), Integer.parseInt(size.group(2)), BufferedImage.TYPE_INT_ARGB);
 				var edit = new Edit();
@@ -105,9 +122,17 @@ final class VideoCut {
 			}
 			// the graphics card first, an encoder this PC lacks just fails and the next one is tried
 			for (String encoder : ENCODERS) {
-				var c = new ArrayList<>(List.of(ffmpeg.toString(), "-hide_banner", "-loglevel", "error", "-n", "-ss", String.format(Locale.ROOT, "%.3f", from), "-i", in.toString()));
-				if (overlay != null) c.addAll(List.of("-i", overlay.toString(), "-filter_complex", "[0:v][1:v]overlay,format=yuv420p[v]", "-map", "[v]", "-map", "0:a?"));
-				c.addAll(List.of("-t", String.format(Locale.ROOT, "%.3f", to - from), "-c:v", encoder, "-b:v", Long.toString(rate), "-maxrate", Long.toString(rate), "-bufsize", Long.toString(rate * 2), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out.toString()));
+				var c = new ArrayList<>(List.of(ffmpeg.toString(), "-hide_banner", "-loglevel", "error", "-n", "-ss", String.format(Locale.ROOT, "%.3f", from), "-t", String.format(Locale.ROOT, "%.3f", to - from), "-i", in.toString()));
+				boolean graph = overlay != null || centre >= 0 || Math.abs(speed - 1) > 1e-6;
+				if (overlay != null) c.addAll(List.of("-i", overlay.toString()));
+				if (graph) {
+					var f = new StringBuilder(overlay != null ? "[0:v][1:v]overlay" : "[0:v]null");
+					if (centre >= 0) f.append(',').append(vertical(centre));
+					if (Math.abs(speed - 1) > 1e-6) f.append(String.format(Locale.ROOT, ",setpts=PTS/%.4f", speed));
+					c.addAll(List.of("-filter_complex", f.append(",format=yuv420p[v]").toString(), "-map", "[v]", "-map", "0:a?"));
+					if (Math.abs(speed - 1) > 1e-6) c.addAll(List.of("-af", tempo(speed)));
+				}
+				c.addAll(List.of("-c:v", encoder, "-b:v", Long.toString(rate), "-maxrate", Long.toString(rate), "-bufsize", Long.toString(rate * 2), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out.toString()));
 				if (run(c, out)) return true;
 			}
 			return false;

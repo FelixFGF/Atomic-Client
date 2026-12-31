@@ -70,6 +70,7 @@ public final class Air {
 
 	public static void init() {
 		WorldRenderEvents.END_MAIN.register(ctx -> {
+			if (dev.fgf.cars.Mirror.drawing()) return;
 			float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			if (dev.fgf.look.Finale.active()) dev.fgf.look.Finale.effects(A, B, partial); // nothing else floats through the cutscene
 			else for (int i = 0; i < EFFECTS.size(); i++) {

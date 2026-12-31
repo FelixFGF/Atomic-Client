@@ -24,7 +24,7 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.lit
 
 /** /atomic: shortcuts in the chat. They run on this PC only, the server never sees them. */
 public final class AtomicCommand {
-	private static final String[] PRESETS = {"pvp", "fps", "pretty", "minimal"};
+	private static final String[] PRESETS = {"pvp", "fps", "pretty", "minimal", "undo"};
 	/** Screens open one tick later, the chat closes itself after the command. */
 	private static Supplier<Screen> next;
 
@@ -105,6 +105,11 @@ public final class AtomicCommand {
 					if (i < 0) {
 						c.getSource().sendError(Component.literal(String.join(", ", PRESETS)));
 						return 0;
+					}
+					if (i == 4) {
+						Presets.back();
+						Config.save();
+						return say(c.getSource(), T.t("Everything is back to how it was before."));
 					}
 					Presets.undo();
 					Presets.apply(i);

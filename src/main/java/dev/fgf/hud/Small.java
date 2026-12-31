@@ -75,6 +75,7 @@ public final class Small {
 			var r = Runtime.getRuntime();
 			return (r.totalMemory() - r.freeMemory() >> 20) + " / " + (r.maxMemory() >> 20) + " MB";
 		}));
+		Modules.add(new Parts.Line("hud_clips", "Clip state", "Clips", true, Risk.SAFE, 0.004f, 0.335f, "Shows that the clip buffer runs, the recording time, the microphone and that a clip was saved. Nothing is shown while the clips are off.", dev.fgf.media.Clips::hud));
 		Modules.add(new Parts.Line("hud_combo", "Hits in a row", "Combo", false, Risk.INFO, 0.62f, 0.62f, "Your own hits in a row. Goes back to zero when you are hit or after three seconds.", () -> combo == 0 ? null : Integer.toString(combo)));
 		Modules.add(new Parts.Line("hud_reach", "Distance of the last hit", "Distance", false, Risk.INFO, 0.62f, 0.66f, "How far away your last hit landed. Only after the hit, it changes nothing about your reach.",
 				() -> distance < 0 ? null : String.format(Locale.ROOT, "%.2f", distance)));
@@ -185,7 +186,7 @@ public final class Small {
 		private String text = "";
 
 		Warnings() {
-			super("warnings", "Warnings", Cost.NONE, Risk.INFO, true, 0.5f, 0.72f, "Tells you when you have little health or food, or when armor or a tool is about to break.");
+			super("warnings", "Warnings", Cost.NONE, Risk.INFO, true, 0.5f, 0.69f, "Tells you when you have little health or food, or when armor or a tool is about to break.");
 		}
 
 		@Override

@@ -1,11 +1,19 @@
 package dev.fgf.menu;
 
 import dev.fgf.FgfClient;
+import dev.fgf.core.Config;
+import dev.fgf.core.T;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.ArrayList;
@@ -20,12 +28,60 @@ final class ModButtons {
 	record Extra(String name, Runnable press) {
 	}
 
+	private static final String API = "com.terraformersmc.modmenu.api.ModMenuApi";
+	/** Mod Menu is here. It can hide its button, its public entry point stays. */
+	static final boolean MOD_MENU = there();
+	/** True while an unseen original is set up: the way back to our menu is not a button of another mod. */
+	private static boolean reading;
+
 	private ModButtons() {
+	}
+
+	private static boolean there() {
+		try {
+			Class.forName(API, false, ModButtons.class.getClassLoader());
+			return true;
+		} catch (ClassNotFoundException | LinkageError e) {
+			return false;
+		}
+	}
+
+	/** Opens the list of Mod Menu. Closing it leads back to the screen that is open now. */
+	static void modMenu() {
+		Minecraft mc = Minecraft.getInstance();
+		try {
+			mc.setScreen((Screen) Class.forName(API).getMethod("createModsScreen", Screen.class).invoke(null, mc.screen));
+		} catch (ReflectiveOperationException | LinkageError e) {
+			FgfClient.LOG.warn("Mod Menu could not be opened: {}", e.toString());
+			dev.fgf.ui.Toasts.bad("Mod Menu: " + e.getClass().getSimpleName());
+		}
+	}
+
+	/** Which menu comes from now on: ours or the one of the game. */
+	static void use(boolean title, boolean ours) {
+		if (!title) PauseMenu.style.setEnabled(ours);
+		else {
+			Scenes.module.title.v = ours;
+			if (ours) Scenes.module.setEnabled(true);
+		}
+		Config.save();
+	}
+
+	/** The menus of the game get a button that leads back to ours. */
+	static void register() {
+		ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
+			boolean title = screen instanceof TitleScreen;
+			if (reading || !title && !(screen instanceof PauseScreen p && p.showsPauseMenu())) return;
+			Screens.getButtons(screen).add(Button.builder(Component.literal(T.t("Atomic menu")), b -> {
+				use(title, true);
+				mc.setScreen(title ? new MenuScreen() : new PauseMenu());
+			}).bounds(4, 4, 110, 20).build());
+		});
 	}
 
 	/** Words of the game's own buttons start like this. */
 	private static boolean vanilla(String key) {
-		return key.matches("(menu|options|gui|title|narrator|narration|accessibility|language|advancements|stats|commandBlock|selectWorld|multiplayer|realms|mco|spectatorMenu|text|key|chat|credits_and_attribution)\\..*");
+		return key.matches("(menu|options|gui|title|narrator|narration|accessibility|language|advancements|stats|commandBlock|selectWorld|multiplayer|realms|mco|spectatorMenu|text|key|chat|credits_and_attribution|modmenu)\\..*");
 	}
 
 	/** Essential names its picture buttons "<essential_wardrobe>": shown as "Essential Wardrobe". */
@@ -41,6 +97,7 @@ final class ModButtons {
 		List<Extra> out = new ArrayList<>();
 		Minecraft mc = Minecraft.getInstance();
 		if (FabricLoader.getInstance().getAllMods().stream().noneMatch(m -> menu(m.getMetadata().getId()))) return out;
+		reading = true;
 		try {
 			Screen s = original.get();
 			s.init(width, height);
@@ -54,15 +111,10 @@ final class ModButtons {
 			}
 		} catch (RuntimeException | LinkageError e) { // the menu of another mod must not take ours down
 			FgfClient.LOG.warn("Buttons of other mods could not be read: {}", e.toString());
+		} finally {
+			reading = false;
 		}
 		settings(out, "essential", "Essential Settings", mc);
-		if (FabricLoader.getInstance().isModLoaded("modmenu") && out.stream().noneMatch(e -> e.name.toLowerCase(java.util.Locale.ROOT).contains("mod"))) out.addFirst(new Extra("Mod Menu", () -> {
-			try { // it can hide its button, its public entry point stays
-				mc.setScreen((Screen) Class.forName("com.terraformersmc.modmenu.api.ModMenuApi").getMethod("createModsScreen", Screen.class).invoke(null, mc.screen));
-			} catch (ReflectiveOperationException | LinkageError e) {
-				dev.fgf.ui.Toasts.bad("Mod Menu: " + e.getClass().getSimpleName());
-			}
-		}));
 		return out;
 	}
 

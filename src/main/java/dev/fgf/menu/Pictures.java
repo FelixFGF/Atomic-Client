@@ -54,6 +54,10 @@ public final class Pictures {
 					return null;
 				}
 			}).thenAcceptAsync(img -> {
+				if (CACHE.get(key) != n) { // forgotten while it was loading
+					if (img != null) img.close();
+					return;
+				}
 				if (img == null || img.getWidth() > 4096 || img.getHeight() > 4096) {
 					n.bad = true;
 					if (img != null) img.close();

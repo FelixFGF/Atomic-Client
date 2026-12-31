@@ -1,147 +1,116 @@
-![Atomic Client](https://cdn.modrinth.com/data/pyjVtrA6/images/a16b1df1cd79e06a3f2e7a3f38a570db316aab70.png)
+![Atomic Client](https://cdn.modrinth.com/data/pyjVtrA6/images/10c2df765cdfd63ae1081a634e1db52fa3a719cb_350.webp)
 
 # Atomic Client
 
-Free client-side Fabric mod for Minecraft 1.21.11. It changes how your game looks and feels: skies, weather, HUD, cosmetics, emotes, music lyrics, clips and worlds for friends. No cheats.
+A free client-side Fabric mod for Minecraft Java 1.21.11. It changes how your game looks and feels: skies and reflections, a HUD you arrange yourself, cosmetics, emotes, cars, music lyrics, clips and worlds for friends. No cheats.
 
-**Download:** open the **Versions** tab on this page. This is the only place where Atomic Client can be downloaded.
+> **Closed beta.** Atomic Client can currently only be used by beta testers. After the first setup you link your Discord account, and the client opens only if that account has the **Beta Tester** role. To get access, join our Discord and ask for it there. Downloading the jar alone is not enough.
 
-![Main menu](https://cdn.modrinth.com/data/pyjVtrA6/images/fe625b65ceaaf0c49323f2d228a503e3271478c7.jpg)
+[![Join our Discord](https://cdn.modrinth.com/data/pyjVtrA6/images/032c043c9a3d398457c82b4ffac0cf3f1fe7b597_350.webp)](https://dsc.gg/atomic-client)
 
-## Also in the client
+**Website with every module:** [atomic-relay.felixfgf-live.workers.dev](https://atomic-relay.felixfgf-live.workers.dev/)
 
-- Update inside the game: when a newer version is on Modrinth, you can install it with one click. The file is downloaded from Modrinth only, checked, and swapped when the game closes.
-- Smooth or pixel look for every 3D model.
-- Five big emotes and six new dances.
-- Atomic Journey with claimable rewards, and Discord account linking.
+![Client window](https://cdn.modrinth.com/data/pyjVtrA6/images/206a490697790b7a24460ef3c0f34865615235eb_350.webp)
 
-## Video
+## Photosensitivity warning
 
-[![Showcase video](https://img.youtube.com/vi/R1tq_tdXAow/maxresdefault.jpg)](https://youtu.be/R1tq_tdXAow)
+Atomic Client contains flashing lights, fast moving effects, explosions, camera shake, full screen cutscenes and visuals that pulse with music. If you or someone in your family has epilepsy or reacts to flashing light, ask a doctor before playing, and switch these effects off. Stop at once if you feel dizzy or unwell.
 
-## Contents
+## What is in it
 
-Features · Pictures · Install · FAQ · Playing with friends · Your account and data
-
-## Features
+159 modules with more than 1,700 settings. Every part can be switched off.
 
 ### Skies, weather and water
-More than 30 animated skies, day and night, clouds, snow, rain, mist, reflections on wet ground and ice, water you can see through, and light and far sight under water. Snow and rain can be switched off. Seasonal looks for Christmas and New Year.
+More than 30 animated skies, day and night, clouds, snow, rain, mist, reflections on wet ground and ice, clear water and more light under water. The optional **Shader look** adds waves, soft corner shade, sun rays, glow and a lens flare without a shader pack. It costs frames and is off while a shader pack is active.
 
-**Shader look** (off until you switch it on) gives the game a shader-pack feel without a shader pack: waves and sparkle on water, soft corner shade, sun rays, glow and a lens flare with a rainbow ring that also shines through leaves and glass. Every part has its own slider and there is a quality setting for weaker PCs. It costs frames and is off while a shader pack is active.
+![Ringed world sky with reflections](https://cdn.modrinth.com/data/pyjVtrA6/images/2e5c4820119beea84b697b1010b9f1bb065621d2_350.webp)
+![Village at night](https://cdn.modrinth.com/data/pyjVtrA6/images/cd02674b3590cea993879bfc47043f93a1d0f695_350.webp)
+![Black hole sky](https://cdn.modrinth.com/data/pyjVtrA6/images/7b21c7889cfe7e25790599c2c6e82e4936148734_350.webp)
 
-![Black hole sky](https://cdn.modrinth.com/data/pyjVtrA6/images/3b0905fb7d31f679f706ada3e680a468c04bc196.jpg)
-![Reflections on the ground](https://cdn.modrinth.com/data/pyjVtrA6/images/7baeda12800733c6a8f7face3f96ce726cacc42d.jpg)
+### HUD and your screen
+Life, hunger, armour and level as bars, armour durability with a warning, FPS, ping, coordinates, compass, effects, keystrokes, minimap with waypoints, own crosshair, custom F3 screen. Drag, resize, lock, undo and share a layout as a code. **Glass hands** turn your hand and item into glass in twelve materials.
 
-**Glass hands** turn your hand and item into glass in twelve materials (fog, star cloud, galaxy, liquid chrome, deep water, cut crystal, lightning, hologram, aurora and more) with outline, glow, sparks, flames, a light sweep, scan lines and rainbow colours, each with its own slider. **Live in the game** shrinks the settings to one side, so you see every change while you make it.
+![HUD editor](https://cdn.modrinth.com/data/pyjVtrA6/images/c90bd4cb6cd4270f46238a384daf5a279c5596f6_350.webp)
+![Modules](https://cdn.modrinth.com/data/pyjVtrA6/images/028c678b4f209f2a792af7418ac89f85bb8f5631_350.webp)
 
-### HUD
-Life, hunger, armour and level as bars, armour durability with a warning, FPS, ping, coordinates, compass, effects, keystrokes, minimap with waypoints and more. Drag, resize, lock, undo and share a layout as a code. Own crosshair, a custom F3 screen with your lines and colours, and potion particles in your size and colour.
+### Cosmetics, emotes and the Atomic Pass
+Wings, hats, capes that move like cloth, pets, outfits, auras and trails. An emote wheel with dances, emotes you can walk around with, group emotes and big cutscene emotes. The **Atomic Pass** has 100 tiers with daily and weekly quests. Its rewards cost no money. Other players with Atomic Client see what you wear.
 
-### Cosmetics and emotes
-Wings, hats, capes that move like cloth (length, width, wind, tint and glow on your screen, or hide capes), pets, auras and trails. An emote wheel with dances, 3D rides and **Atomic**, a cutscene emote with its own armour, weapon, camera, light and sound. Dances move with the beat of your Spotify song.
+![Atomic Pass](https://cdn.modrinth.com/data/pyjVtrA6/images/05c0e7e68dd84e6f34098cbe1b348956e58ac546_350.webp)
+![Wardrobe](https://cdn.modrinth.com/data/pyjVtrA6/images/9250fc674debd97b04f8ba6787e15e3305f5fe1a_350.webp)
+![DJ emote](https://cdn.modrinth.com/data/pyjVtrA6/images/547cea18e2a82b83955d643f568c83051a2cabdc_350.webp)
+![Guitar emote](https://cdn.modrinth.com/data/pyjVtrA6/images/479668d160c1fe02eeeb4ce2b7425ec315541abf_350.webp)
 
-![Emote wheel](https://cdn.modrinth.com/data/pyjVtrA6/images/9ce736d1269b4d483d5f1cbea773259a86894fa5.jpg)
-![Atomic emote](https://cdn.modrinth.com/data/pyjVtrA6/images/3ec13bf122d61c9dff1f121bbfa1526d4fe56e6a.gif)
+### Cars
+Five drivable vehicles for worlds you play yourself: **Porsche 911 GT3, BMW M5 Competition, Koenigsegg Agera RS, Mercedes SLS AMG** and the **Atomic Van**. They work in your own world and in worlds you host with Atomic, not on public servers. Put one down in the garage, walk up and press **E**.
 
-### Music
-The current song of the Spotify app without a login, with synced lyrics as a card or as 3D words in the sky.
+- Gears (automatic or manual), real drifting, burnout, tyre smoke and marks
+- Doors and hood, windows, wipers, lights, indicators, horn and radio
+- Cockpit with working mirrors, speedometer, look back with **V**
+- Damage, health bar, explosion and repair. Friends in your world can drive too.
+
+Every key can be changed. Car names belong to their makers. Atomic Client is not affiliated with them.
+
+![Drive: sports car](https://cdn.modrinth.com/data/pyjVtrA6/images/dc7c3e41ffe41d0ff57e85517fb956bd3c870913_350.webp)
+![Drifting at night](https://cdn.modrinth.com/data/pyjVtrA6/images/b25e204001e67d8b523116f4aaff77c22c30b469_350.webp)
+![Cockpit](https://cdn.modrinth.com/data/pyjVtrA6/images/a4c239df9d8ffc93d42020402435e3c0d681dfb7_350.webp)
+
+### Music and 3D lyrics
+The song from the Spotify app on your PC, without a login, with synced lyrics as a card or as 3D words in the world. Dances move with the beat.
+
+![Music lyrics in the world](https://cdn.modrinth.com/data/pyjVtrA6/images/b03f373ed83e91f228a77253f8a8047a4fbff34a_350.webp)
 
 ### Screenshots and clips
-Replay of the last moments, recording with the sound sources you choose, a gallery with editor and player. A button turns a screenshot or clip into a link. The file is uploaded to the Atomic relay only when you press it, anyone with the link can open it, and it is deleted after 48 hours.
+Replay of the last seconds, recording, a gallery with editor and player. **Share** uploads that one file to the Atomic relay, anyone with the link can open it, and it is deleted after 48 hours. Clips need ffmpeg.
 
-![Pictures and clips](https://cdn.modrinth.com/data/pyjVtrA6/images/12824ef4350bc4b57730f6af6de0056c546c4ee8.jpg)
+### Friends and hosting
+Friend list, chat and invitations. Open your single player world for friends without port forwarding. The connection runs through the Atomic relay, so friends never see your IP address, and the world data is encrypted between your two games. With [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) voice works too. **Spectate** joins a friend's public server and sends that server's own spectate command once.
 
-### Friends
-Find players with Atomic Client, send requests, chat, and open your single player world for friends. An **Invite to game** button in the chat sends an invitation card with a Join button that stays in the chat, and the Friends tab in Multiplayer keeps your invitations so you can join again. As host you can use `/kick name` on guests. You get a note when a friend joins you or starts watching. With the mod [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) installed by you and your friend, voice chat works in your hosted world without any set-up; you can switch it off in the host settings. For a friend on a big public server there is a **Spectate** button: one click joins that server behind a loading picture and sends the server's own spectate command once (you can change the command per server in `config.json`). It only works where the server lets players use it.
+![Pause menu with Host world](https://cdn.modrinth.com/data/pyjVtrA6/images/8a009a3fbe0e58a723817dd0a7f8d9ac372bdcf7_350.webp)
 
 ### Performance
-**Fastest game options** (Performance, top right) first shows a list of every change. The top group changes only what happens behind the picture, so it looks the same. The group below changes the look a little and is off until you tick it. A second step offers Windows settings for the game (power plan, Game Mode, fast graphics card for Java, game priority, background capture). Atomic does that only after you allow it, only for the items you tick, only from a fixed list, and one click on Undo puts every item back. Java arguments cannot be changed by a running game: the page shows the current ones, a suggestion, and a Copy button for your launcher.
-
-### Quality of life
-The settings menu stays where you left it for 2 minutes, with your search, then it starts on the Start page again. Own click and hover sounds in the menus (choose or switch off), search every setting in everyday words, a key for every module, skins you can change while you play, flying through blocks in creative in your own world, English and German.
-
-## Pictures
-
-![Christmas village](https://cdn.modrinth.com/data/pyjVtrA6/images/11be7c9cbc2f43d4469d4c9eb4a591d7fb1dedea.jpg)
-![Sakura](https://cdn.modrinth.com/data/pyjVtrA6/images/7f3d77ddcf81a9639ecb6180536e83a7e459f523.jpg)
-![In the game](https://cdn.modrinth.com/data/pyjVtrA6/images/dd30e8bbc6432ce921c06c87371320b3360bd125.gif)
-
-More in the **Gallery** tab.
+**Fastest game options** shows every change before it makes it. Optional Windows settings (power plan, Game Mode, graphics card for Java, game priority, background capture) are changed only after you allow each item, and one click puts them back.
 
 ## Install
 
-1. Get the [Fabric installer](https://fabricmc.net/use/installer/), choose Minecraft 1.21.11 and click Install.
+1. Get the [Fabric installer](https://fabricmc.net/use/installer/) and install it for Minecraft 1.21.11.
 2. Download [Fabric API](https://modrinth.com/mod/fabric-api/versions?g=1.21.11&l=fabric) for 1.21.11.
-3. Download the Atomic Client jar from the [Versions tab](https://modrinth.com/project/atomic-client/versions).
+3. Download Atomic Client from the **Versions** tab on this page.
 4. Put both jars into your `mods` folder. On Windows press Win+R and enter `%appdata%\.minecraft\mods`.
-5. Start Minecraft with the Fabric profile.
+5. Start the Fabric profile. The setup opens by itself, then the beta entrance. **Right Shift** opens the client.
 
-The setup starts by itself the first time. Right Shift opens the HUD editor, from there you reach all settings.
+Made for Windows. Song display, beat and clips need it.
 
 ## FAQ
 
-**Which versions do I need?**
-Minecraft Java Edition 1.21.11, a current Fabric Loader and Fabric API. Client only. It is made for Windows: song display, beat and clips need it, and clips also need ffmpeg.
+**Why does it stop at "Closed beta"?** Your Discord account is not linked yet or does not have the Beta Tester role. Join [our Discord](https://dsc.gg/atomic-client) and ask.
 
-**Does it change my FPS?**
-Visual effects cost frames. Measured in a village at 1920x1080 with distance 12, together with Sodium, Lithium, ImmediatelyFast, EntityCulling and BadOptimizations: about 1537 FPS with all Atomic modules off, about 1276 with the "Pretty" preset, about 1228 with clip replay recording on top. Test PC: AMD Ryzen 7 9850X3D, NVIDIA GeForce RTX 5080, 64 GB RAM (4 GB for the game), Windows 11, Java 25, no shader pack. That is a high-end PC, so your numbers will be lower. Skies and reflections are the first things to switch off.
+**Is it a cheat client?** No. There is no aim help, no x-ray and no reach. Flying through blocks works only in creative in a world on your own PC. Servers have their own rules, for example about the minimap or freelook: check them.
 
-**The main menu shows a plain picture instead of the animated background.**
-Some graphics drivers refuse a menu shader, and some PCs have no graphics card. Atomic then shows a still picture of the scene. Press **Fix it** (or the small gear above the scene arrows) at the bottom left of the main menu: it shows your graphics card and driver, opens the driver page of its maker and switches between still picture and moving background. The module "Menu backgrounds" can be switched off for the normal Minecraft title screen.
+**How many FPS does it cost?** Effects cost frames. Measured on 25 December 2026 in a village at 1920x1080, render distance 12, with Sodium, Lithium, ImmediatelyFast, EntityCulling and BadOptimizations: 1537 FPS with all Atomic modules off and 1276 FPS with the Pretty preset. PC: AMD Ryzen 7 9850X3D, NVIDIA GeForce RTX 5080, 64 GB RAM. Effects added since are not in these numbers, and your PC will give lower ones.
 
-**Does it work on AMD and without a graphics card?**
-Version changes shader code that strict graphics drivers can refuse, which should bring back sky, menu backgrounds, glass hands and cutscene effects on AMD. It is tested on NVIDIA and with a software renderer without any graphics card, not yet confirmed on AMD hardware. Without a graphics card the effects are drawn but slow.
+**AMD or no graphics card?** It is tested on NVIDIA and with a software renderer, not yet confirmed on AMD hardware. If a menu shader is refused, press **Fix it** on the main menu.
 
-**Does it work with shader packs?**
-Shader packs bring their own sky, so Atomic's sky and weather step aside while one is active.
+**Shader packs?** Atomic's sky and weather step aside while a shader pack is active.
 
-**The game crashes or does not start. What can I do?**
-1. Check the versions above.
-2. Take other mods out one by one.
-3. Look at `logs/latest.log` and the newest file in `crash-reports` for lines with "atomic".
-4. A file in `config/atomic-client` can be renamed to go back to the standard settings.
+**The game crashes.** Check the versions above, take other mods out one by one, then send `logs/latest.log` and the newest file in `crash-reports` in our Discord.
 
-**What does it do with Discord?**
-If you allow it, your Discord profile shows that you play with Atomic Client, optionally with the song and the server address, and a download button or an invitation. It only needs the Discord app to be running, no sign-in.
+## What goes over the network
 
-**Where do I get help or report a bug?**
-On the [Atomic Client Discord](https://dsc.gg/atomic-client).
+Nothing outside the game is read, sent or downloaded before you agree to that point, and you can take each yes back.
 
-**Is it a cheat client?**
-No. There is no aim help, no x-ray and no reach. Flying through blocks works only in creative in a world on your own PC. Rules differ between servers: check them, for example about freelook or the minimap.
+- **Atomic relay** (`atomic-relay.felixfgf-live.workers.dev`, run on Cloudflare): your Minecraft name and UUID for friends, hosting, cosmetics, the pass and the beta check, and your Discord account name if you link it. The relay sees your IP address, as every server does.
+- **Mojang**: your login token goes only to Mojang, to confirm your session and to upload a skin when you press the button. The relay never gets it.
+- **Modrinth**: searching mods and packs, and the update check. An update is installed only after you click, the file comes from Modrinth, is checked against its hash and swapped in when the game closes.
+- `lrclib.net` (lyrics), `subtiers.net` (player tiers), `translate.google.com` (only when you press Translate), and the AI provider you choose if you set up the optional assistant with your own key.
+- **Discord** app on your PC, if you allow the status.
 
-**Does it cost money?**
-No.
+The jar is not obfuscated and contains no `.exe`, `.dll` or nested `.jar`. The source can be read on [GitHub](https://github.com/FelixFGF/Atomic-Client). Download only from Modrinth.
 
-## Playing with friends without showing your IP
+## Licence
 
-"Host world" opens your single player world for invited friends. There is no port forwarding and no server of your own.
+All rights reserved. You may use the official builds for free and read the source. You may not change, copy or re-upload it without written permission. See [LICENSE](https://github.com/FelixFGF/Atomic-Client/blob/main/LICENSE).
 
-- Your game and your friend's game each open an outgoing connection to the Atomic relay. The relay passes the data between them. Your friend's PC only talks to the relay, so it never learns your IP address.
-- The world data is encrypted from one friend to the other (X25519, Ed25519 signatures, AES-256-GCM). Voice chat of Simple Voice Chat goes the same sealed way. The relay passes on sealed bytes. Each PC remembers its friends' keys and tells you when one changes; you can compare short codes.
-- The relay, and Cloudflare which runs it, see your IP address, as every web service does.
-- Only invited people get in. You choose the player limit, game mode and difficulty, and can kick or give OP.
+---
 
-## Your account and your data
-
-- **Your Minecraft login token goes only to Mojang.** It is used to confirm your session for the relay (the same call the game makes when you join a server) and to upload a skin when you press the button. The relay gets your name and UUID, never the token.
-- If you let the client restart the game to apply mod changes, the new game on your PC is started with the same start arguments as the running one, including the token, just as your launcher starts it. The token is not written to a file or a log.
-- The client does not read your launcher's account files, your browser data or your passwords.
-- Nothing outside the game is read, sent or downloaded before you agree to exactly that point. You can take every yes back.
-
-### Check it yourself
-
-No author can prove that their own file is harmless. You can check it:
-
-- Download only from [Modrinth](https://modrinth.com/project/atomic-client). Modrinth shows the file hashes of every version.
-- The source code is on [GitHub](https://github.com/FelixFGF/Atomic-Client) (you may read it, the licence does not allow changing or re-uploading it).
-- The jar is not obfuscated. Open it with any archive tool or Java decompiler. It contains no `.exe`, `.dll` or nested `.jar` files.
-- Decompile it and search for `joinServer` (confirming your session with Mojang) and `api.minecraftservices.com` (skin upload): these are the two places that use the token.
-- Watch the connections with a tool such as TCPView. The client's servers: the Atomic relay (`atomic-relay.felixfgf-live.workers.dev`), Mojang, Modrinth, `lrclib.net` (lyrics), `subtiers.net` (player tiers), `translate.google.com` (only when you press Translate on a chat message), and, only if you set up the optional assistant with your own key, the AI provider you pick.
-- Upload the jar to VirusTotal.
-
-
-## Disclaimer: made with AI
-
-Atomic Client was developed with the help of Claude, an AI model by Anthropic. Claude was used for code, models and texts. Anthropic is not involved in this project and does not endorse it.
+<sub>Made with the help of AI: code, 3D models, textures, pictures and texts were created with the help of Claude, an AI model by Anthropic. Not affiliated with or endorsed by Anthropic, Mojang or Microsoft.</sub>

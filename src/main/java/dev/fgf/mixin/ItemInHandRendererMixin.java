@@ -1,6 +1,8 @@
 package dev.fgf.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.fgf.view.View;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -38,9 +40,22 @@ public abstract class ItemInHandRendererMixin {
 		pose.translate(side * View.hands.x.f(), View.hands.y.f(), View.hands.z.f());
 	}
 
+	/** The empty hand has its own swing in the game, it takes the same way as an item. */
+	@WrapOperation(method = "renderArmWithItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderPlayerArm(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IFFLnet/minecraft/world/entity/HumanoidArm;)V"))
+	private void fgf$fist(ItemInHandRenderer self, PoseStack pose, SubmitNodeCollector out, int light, float equip, float swing, HumanoidArm arm, Operation<Void> original) {
+		boolean own = View.hands.on() && View.hands.fresh() > 0;
+		if (own) dev.fgf.look.Swings.first(pose, arm == HumanoidArm.RIGHT ? 1 : -1, View.hands.fresh(), swing, true);
+		original.call(self, pose, out, light, equip, own ? 0f : swing, arm);
+	}
+
 	@Inject(method = "swingArm", at = @At("HEAD"), cancellable = true)
 	private void fgf$style(float f, PoseStack pose, int side, HumanoidArm arm, CallbackInfo ci) {
 		if (!View.hands.on() || View.hands.style.v == 0) return;
+		if (View.hands.fresh() > 0) {
+			dev.fgf.look.Swings.first(pose, side, View.hands.fresh(), f, false);
+			ci.cancel();
+			return;
+		}
 		float up = (float) Math.sin(f * Math.PI), soft = up * up * (3 - 2 * up);
 		switch (View.hands.style.v) {
 			case 1 -> {
@@ -90,6 +105,7 @@ public abstract class ItemInHandRendererMixin {
 		if (context.firstPerson()) {
 			pose.pushPose(); // undone in fgf$done
 			fgf$first(entity, pose, context);
+			if (View.hands.on() && View.hands.trail.v && !entity.isUsingItem()) dev.fgf.look.Swings.trail(pose, out, context.leftHand() ? -1 : 1, View.hands.fresh(), stack);
 			if (stack.is(net.minecraft.world.item.Items.SHIELD) && dev.fgf.view.Extras.less.on()) pose.translate(0, -0.006f * dev.fgf.view.Extras.less.shield.f(), 0);
 			dev.fgf.view.Items.hand(pose, stack, context.leftHand());
 			if (dev.fgf.view.Items.blade(pose, out, stack, context, light)) {

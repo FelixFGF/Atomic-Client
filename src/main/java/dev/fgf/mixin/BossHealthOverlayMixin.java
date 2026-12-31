@@ -13,16 +13,20 @@ public abstract class BossHealthOverlayMixin {
 	@WrapMethod(method = "render")
 	private void fgf$bars(GuiGraphics g, Operation<Void> original) {
 		var m = Extras.less;
-		if (!m.on()) {
-			original.call(g);
-			return;
+		var place = dev.fgf.hud.Places.self == null || !dev.fgf.hud.Places.self.on() ? null : dev.fgf.hud.Places.of(dev.fgf.hud.Places.BOSS);
+		if (place != null && !place.begin(g)) return;
+		try {
+			if (!m.on()) original.call(g);
+			else if (m.boss.v) {
+				float s = m.bossSize.f() / 100;
+				g.pose().pushMatrix();
+				g.pose().translate(g.guiWidth() / 2f * (1 - s), 0);
+				g.pose().scale(s, s);
+				original.call(g);
+				g.pose().popMatrix();
+			}
+		} finally {
+			if (place != null) place.end(g);
 		}
-		if (!m.boss.v) return;
-		float s = m.bossSize.f() / 100;
-		g.pose().pushMatrix();
-		g.pose().translate(g.guiWidth() / 2f * (1 - s), 0);
-		g.pose().scale(s, s);
-		original.call(g);
-		g.pose().popMatrix();
 	}
 }

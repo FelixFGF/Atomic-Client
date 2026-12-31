@@ -60,7 +60,7 @@ public final class Clouds extends Module {
 	public Clouds() {
 		super("volume_clouds", "3D clouds", Category.SKY, Cost.MEDIUM, Risk.SAFE, false, "Clouds with real depth at their own height. Fly up and through them. Works with every sky, the sky Sea of clouds always has them.");
 		module = this;
-		WorldRenderEvents.END_MAIN.register(ctx -> dev.fgf.core.Safe.run("clouds", this::draw));
+		WorldRenderEvents.END_MAIN.register(ctx -> dev.fgf.core.Safe.run("clouds", dev.fgf.cars.Mirror.drawing() ? () -> {} : this::draw));
 	}
 
 	private static RenderPipeline.Builder pipe(String name) {

@@ -19,7 +19,7 @@ public final class Names extends Module implements dev.fgf.ui.OverlayScreen.Cust
 	private final Setting.Choice style = choice("style", "Look", CLASSIC, "Minecraft", "Classic", "Liquid glass", "Flat", "Only a line", "Only text");
 	private final Setting.Num size = num("size", "Size", 1, 0.5, 1.8, 0.05, "x"), strength = num("strength", "Background strength", 55, 10, 95, 5, "%"), round = num("round", "Round corners", 100, 0, 100, 10, "%");
 	private final Setting.Bool tint = bool("tint", "Tint with my accent colour", true), sheen = bool("sheen", "Moving light", true), shadow = bool("shadow", "Text shadow", true);
-	private final Setting.Color edge = color("edge", "Edge colour", 0xFFB7A8FF), back = color("back", "Background colour (without tint)", 0xFF14161C);
+	private final Setting.Color edge = color("edge", "Edge colour", 0xFF8FE3FF), back = color("back", "Background colour (without tint)", 0xFF14161C);
 	private final Setting.Bool share = bool("share", "Other Atomic users see my look", true), others = bool("others", "Show the looks of others", true);
 	private final Setting.Bool own = bool("own_text", "Own text colour", false);
 	private final Setting.Color text = color("text", "Text colour", 0xFFFFFFFF);

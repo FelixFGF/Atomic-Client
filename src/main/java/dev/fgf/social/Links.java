@@ -20,8 +20,15 @@ public final class Links {
 		return OFFICIAL.contains(url);
 	}
 
+	/** A page or file below one of the official addresses: where a beta build may lie. */
+	public static boolean build(String url) {
+		if (url == null || !url.startsWith("https://") || url.contains("..") || !url.matches("[\\w:/.~+-]+")) return false; // no user part, query or escape
+		for (String o : OFFICIAL) if (url.equals(o) || url.startsWith(o.endsWith("/") ? o : o + "/")) return true;
+		return url.equals("https://modrinth.com/mod/atomic-client") || url.startsWith("https://modrinth.com/mod/atomic-client/");
+	}
+
 	public static void open(Screen back, String url) {
-		if (!official(url)) {
+		if (!official(url) && !build(url)) {
 			Toasts.bad(T.t("This address is not allowed"));
 			return;
 		}

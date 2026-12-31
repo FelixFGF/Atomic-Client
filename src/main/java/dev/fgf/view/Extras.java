@@ -135,6 +135,11 @@ public final class Extras {
 			return on() && blocks.v;
 		}
 
+		/** What shows that a hit landed and whether it was a critical one. */
+		public static boolean hit(ParticleType<?> t) {
+			return t == ParticleTypes.CRIT || t == ParticleTypes.ENCHANTED_HIT || t == ParticleTypes.SWEEP_ATTACK || t == ParticleTypes.DAMAGE_INDICATOR;
+		}
+
 		public boolean hides(ParticleType<?> t) {
 			if (!on()) return false;
 			if (t == ParticleTypes.BLOCK || t == ParticleTypes.BLOCK_CRUMBLE) return blocks.v;
@@ -143,7 +148,7 @@ public final class Extras {
 			if (t == ParticleTypes.EXPLOSION || t == ParticleTypes.EXPLOSION_EMITTER) return boom.v;
 			if (t == ParticleTypes.TOTEM_OF_UNDYING) return totem.v;
 			if (t == ParticleTypes.EFFECT || t == ParticleTypes.INSTANT_EFFECT || t == ParticleTypes.ENTITY_EFFECT) return potion.v;
-			if (t == ParticleTypes.CRIT || t == ParticleTypes.ENCHANTED_HIT || t == ParticleTypes.SWEEP_ATTACK || t == ParticleTypes.DAMAGE_INDICATOR) return crit.v;
+			if (hit(t)) return crit.v;
 			return dust.v && (t == ParticleTypes.CHERRY_LEAVES || t == ParticleTypes.PALE_OAK_LEAVES || t == ParticleTypes.TINTED_LEAVES || t == ParticleTypes.FALLING_DUST || t == ParticleTypes.WHITE_ASH || t == ParticleTypes.ASH);
 		}
 	}
@@ -166,23 +171,30 @@ public final class Extras {
 			group("Interface");
 		}
 
-		public void button(GuiGraphics g, int x, int y, int w, int h, boolean active, boolean hot, float alpha) {
+		/** One step of a hover that glides: from this value towards 0 or 1. */
+		public static float ease(float now, boolean hot) {
+			if (!dev.fgf.ui.Anim.enabled) return hot ? 1 : 0;
+			float step = Minecraft.getInstance().getDeltaTracker().getRealtimeDeltaTicks() / 20f / 0.13f;
+			return Math.clamp(now + (hot ? step : -step), 0, 1);
+		}
+
+		public void button(GuiGraphics g, int x, int y, int w, int h, boolean active, float hot, float alpha) {
 			DRAW.begin(g);
 			DRAW.alpha = alpha;
-			DRAW.rect(x, y, w, h, 3, active ? hot ? Theme.accent : Theme.glass(0xD0) : Theme.glass(0x70));
-			DRAW.ring(x, y, w, h, 3, 0.6f, Theme.wash(hot ? 0x60 : 0x2A));
+			DRAW.rect(x, y, w, h, 3, active ? Theme.mix(Theme.glass(0xD0), Theme.accent, hot) : Theme.glass(0x70));
+			DRAW.ring(x, y, w, h, 3, 0.6f, Theme.mix(Theme.wash(0x2A), Theme.wash(0x60), hot));
 			DRAW.alpha = 1;
 			DRAW.flush();
 		}
 
-		public void slider(GuiGraphics g, int x, int y, int w, int h, double value, boolean active, boolean hot, float alpha) {
+		public void slider(GuiGraphics g, int x, int y, int w, int h, double value, boolean active, float hot, float alpha) {
 			DRAW.begin(g);
 			DRAW.alpha = alpha;
 			DRAW.rect(x, y, w, h, 3, Theme.glass(active ? 0xD0 : 0x70));
 			float at = (float) (value * (w - 8));
-			DRAW.rect(x, y, at + 8, h, 3, Theme.alpha(Theme.accent, hot ? 0.6f : 0.4f));
-			DRAW.rect(x + at + 2, y + 2, 4, h - 4, 2, hot ? 0xFFFFFFFF : 0xFFD8D6E6);
-			DRAW.ring(x, y, w, h, 3, 0.6f, Theme.wash(hot ? 0x60 : 0x2A));
+			DRAW.rect(x, y, at + 8, h, 3, Theme.alpha(Theme.accent, 0.4f + 0.2f * hot));
+			DRAW.rect(x + at + 2, y + 2, 4, h - 4, 2, Theme.mix(0xFFD3DEE6, 0xFFFFFFFF, hot));
+			DRAW.ring(x, y, w, h, 3, 0.6f, Theme.mix(Theme.wash(0x2A), Theme.accent, hot));
 			DRAW.alpha = 1;
 			DRAW.flush();
 		}

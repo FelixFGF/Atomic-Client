@@ -28,7 +28,7 @@ public final class MenuScreen extends FgfScreen {
 	private static boolean seen;
 	private static View start = View.HOME;
 	private View view = start;
-	private final Spring slide = new Spring(0, 70, 15.5f);
+	private final Spring slide = new Spring(0, 170, 25);
 	private final BigList list = new BigList("menu", NAMES.length);
 	private final Figure figure = new Figure();
 	private final Worlds worlds = new Worlds(this);
@@ -86,6 +86,8 @@ public final class MenuScreen extends FgfScreen {
 		if (v != View.HOME) view = v;
 		else worlds.close();
 		target = v == View.HOME ? 0 : 1; // camera, figure and page move there, nothing is cut or faded over
+		if (v == View.HOME) list.hit = -1;
+		Scenes.aim(v == View.SERVERS ? 2 : 1, target);
 		if (age == 0) slide.snap(target);
 	}
 
@@ -100,18 +102,31 @@ public final class MenuScreen extends FgfScreen {
 		if (Scenes.closing()) return;
 		if (view != View.HOME && age == 0) go(view);
 		age += ui.dt;
-		float s = Anim.enabled ? slide.to(target, ui.dt) : target;
+		float s = Anim.show() ? slide.to(target, ui.dt) : target;
 		if (target == 0 && s < 0.02f) view = View.HOME;
-		zoom = 1 + (view == View.SERVERS ? 0.16f : 0.34f) * s;
+		zoom = 1;
+		if (target == 0) Scenes.aim(0, 0); // back from a page of its own: the camera flies home
+		if (ui.clicked && Scenes.moving()) {
+			Scenes.skip(); // a second click ends the flight at once, the click itself still acts
+			slide.snap(target);
+			s = target;
+		}
 		Scenes.side = target == 0 ? 0 : view == View.SERVERS ? 1 : -1;
 		boolean season = Season.on();
 		// calm area behind the list so every scene stays readable
 		ui.gradH(-1, -1, vw * 0.5f, vh + 2, 0, 0xB0080A12, 0x00080A12);
 		figure(s);
-		home(1 - Anim.clamp01(s * 1.5f), s);
+		home(1 - Anim.clamp01(s * 2.5f), s);
 		if (view != View.HOME) {
-			float before = ui.alpha, a = Anim.clamp01(s), w = Math.min(vw - 60, Math.max(620, vw * 0.70f)), h = vh - 70, x = 30, y = 35;
+			float before = ui.alpha, a = Anim.clamp01((s - 0.25f) * 1.8f), w = Math.min(vw - 60, Math.max(620, vw * 0.70f)), h = vh - 70, x = 30, y = 35;
 			ui.alpha = a;
+			boolean dead = target == 0; // on its way out the page does not take clicks
+			float smx = ui.mx, smy = ui.my;
+			boolean sclick = ui.clicked, sdown = ui.down;
+			if (dead) {
+				ui.mx = ui.my = -9999;
+				ui.clicked = ui.down = false;
+			}
 			var pose = ui.g.pose();
 			pose.pushMatrix();
 			pose.translate(-(1 - s) * 90, 0); // the list leaves to the left, the page follows from there
@@ -125,6 +140,12 @@ public final class MenuScreen extends FgfScreen {
 				Season.lights(ui, x + 8, y + 2, w - 16, ui.time);
 			}
 			pose.popMatrix();
+			if (dead) {
+				ui.mx = smx;
+				ui.my = smy;
+				ui.clicked = sclick;
+				ui.down = sdown;
+			}
 			ui.alpha = before;
 		}
 	}
@@ -157,7 +178,7 @@ public final class MenuScreen extends FgfScreen {
 		Icons.logo(ui, x, 42, 46, Theme.logo, Theme.TEXT);
 		ui.text(SdfFont.WIDE, "Atomic Client", x + 60, 45, 31, 0xFFFFFFFF);
 		if (Season.now() != Season.Kind.NONE) ui.text(SdfFont.TEXT, T.t(Season.now().greeting), x + 62, 80, 10, 0xFFE9D9B0);
-		boolean live = s < 0.1f;
+		boolean live = target == 0;
 		int pressed = list.draw(ui, NAMES, 2, x + 14, Math.max(112, (vh - BigList.height(NAMES.length, 2)) / 2 + 8), age, live);
 		if (pressed >= 0) press(pressed);
 		ui.alpha = all * show * first;
@@ -227,6 +248,7 @@ public final class MenuScreen extends FgfScreen {
 	@Override
 	protected void init() {
 		super.init();
+		list.hit = -1;
 		extras = ModButtons.of(net.minecraft.client.gui.screens.TitleScreen::new, width, height);
 	}
 
@@ -234,15 +256,21 @@ public final class MenuScreen extends FgfScreen {
 	private static Screen vanilla;
 
 	private void extras(boolean live) {
-		if (extras.isEmpty()) return;
-		if (ui.button(Ui.id("mod-menus", 0), T.t("Mod menus"), "box", vw - 150, 52, 130, 21, false) && live) {
-			var mc = net.minecraft.client.Minecraft.getInstance();
-			vanilla = new net.minecraft.client.gui.screens.TitleScreen();
-			mc.setScreen(vanilla);
-			net.fabricmc.fabric.api.client.screen.v1.Screens.getButtons(vanilla).add(net.minecraft.client.gui.components.Button.builder(net.minecraft.network.chat.Component.literal(T.t("Back to Atomic")), back -> {
-				vanilla = null;
-				mc.setScreen(new MenuScreen());
-			}).bounds(4, 4, 110, 20).build());
+		float x = vw - 150, y = 52;
+		if (ModButtons.MOD_MENU) {
+			if (ui.button(Ui.id("mod-menu", 0), "Mod Menu", "box", x, y, 130, 21, false) && live) ModButtons.modMenu();
+			y += 25;
+		}
+		if (!extras.isEmpty()) {
+			if (ui.button(Ui.id("mod-menus", 0), T.t("Other mods"), "box", x, y, 130, 21, false) && live) {
+				vanilla = new TitleScreen();
+				open(vanilla);
+			}
+			y += 25;
+		}
+		if (ui.button(Ui.id("menu-vanilla", 0), T.t("Minecraft menu"), "undo", x, y, 130, 21, false) && live) {
+			ModButtons.use(true, false);
+			open(new TitleScreen());
 		}
 	}
 
@@ -266,8 +294,9 @@ public final class MenuScreen extends FgfScreen {
 	private void scene(int by) {
 		var c = Scenes.module.scene;
 		Change.back = by < 0;
-		Change.begin();
+		int from = c.v;
 		c.v = Math.floorMod(c.v + by, c.options.length);
+		Change.scene(from, c.v, ui.mx / vw, ui.my / vh);
 		ui.click();
 	}
 
@@ -278,20 +307,24 @@ public final class MenuScreen extends FgfScreen {
 		ui.circle(x + 14, y + 13, 3.2f, Theme.GOOD);
 		ui.text(SdfFont.BOLD, name, x + 24, y + 7, 10, 0xFFFFFFFF);
 		// only what the big list on the left does not already offer
-		String[][] all = {{"image", "Screenshots and clips"}, {"bell", "Messages"}, {"star", "Atomic Journey"}, {"link", "Discord"}};
+		String[][] all = {{"image", "Screenshots and clips"}, {"bell", "Messages"}, {"star", "Atomic Pass"}, {"link", "Discord"}};
 		for (int i = all.length - 1; i >= 0; i--) {
 			x -= 31;
-			if (!ui.iconButton("menu-" + all[i][1], all[i][0], x, y + 1, 24, T.t(all[i][1]), false) || !live) continue;
+			boolean hit = ui.iconButton("menu-" + all[i][1], all[i][0], x, y + 1, 24, T.t(all[i][1]), false) && live;
+			if (!hit) continue;
 			switch (i) {
 				case 0 -> open(OverlayScreen.at(this, Category.GENERAL, "Pictures"));
 				case 1 -> open(OverlayScreen.at(this, Category.GENERAL, "Messages"));
-				case 2 -> open(OverlayScreen.at(this, Category.COSMETICS, "Atomic Journey"));
+				case 2 -> open(OverlayScreen.at(this, Category.COSMETICS, "Atomic Pass"));
 				default -> dev.fgf.social.Links.open(this, dev.fgf.social.Links.DISCORD);
 			}
 		}
 	}
 
 	private void press(int i) {
+		list.hit = i;
+		Scenes.push(ui.mx / vw, ui.my / vh);
+		if (i != 0 && i != 1) Scenes.aim(i == 2 ? 3 : i == 3 ? 4 : i == 4 ? 5 : 6, 1);
 		switch (i) {
 			case 0 -> go(View.WORLDS);
 			case 1 -> go(View.SERVERS);

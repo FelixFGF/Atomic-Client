@@ -269,7 +269,10 @@ public final class Ui extends Draw {
 		p.translate(-cx, -cy);
 		float r = Math.min(Theme.R, h / 2);
 		if (primary) rect(x, y, w, h, r, Theme.mix(Theme.accent, 0xFFFFFFFF, 0.16f * Anim.clamp01(hover)));
-		else rect(x, y, w, h, r, Theme.mix(Theme.wash(0x1E), Theme.wash(0x3A), Anim.clamp01(hover)));
+		else {
+			rect(x, y, w, h, r, Theme.mix(Theme.wash(0x1E), Theme.alpha(Theme.accent, 0.30f), Anim.clamp01(hover)));
+			if (hover > 0.01f) ring(x, y, w, h, r, 0.8f, Theme.alpha(Theme.accent, 0.75f * Anim.clamp01(hover)));
+		}
 		float size = Math.min(10, h * 0.46f), tw = width(SdfFont.TEXT, label, size), iw = icon == null ? 0 : size + (label.isEmpty() ? 1 : 6);
 		float tx = cx - (tw + iw) / 2;
 		int col = primary ? Theme.on(Theme.accent) : Theme.TEXT;
@@ -285,7 +288,7 @@ public final class Ui extends Draw {
 		int id = id(key, 7);
 		boolean over = over(x, y, size, size), hit = hot(id, x, y, size, size);
 		float hover = Anim.clamp01(follow(id ^ 0x51, over || focus == id ? 1 : 0, false)), press = follow(id ^ 0x77, down && active == id ? 1 : 0, true);
-		rect(x, y, size, size, Theme.R, on ? Theme.accent : Theme.mix(Theme.wash(0x00), Theme.wash(0x30), hover));
+		rect(x, y, size, size, Theme.R, on ? Theme.mix(Theme.accent, 0xFFFFFFFF, 0.16f * hover) : Theme.alpha(Theme.accent, 0.28f * hover));
 		float s = size * (0.56f - 0.07f * press);
 		Icons.draw(this, icon, x + (size - s) / 2, y + (size - s) / 2, s, on ? Theme.on(Theme.accent) : Theme.mix(Theme.MUTED, Theme.TEXT, hover));
 		focusRing(id, x, y, size, size, Theme.R);
@@ -298,7 +301,17 @@ public final class Ui extends Draw {
 	public boolean toggle(int id, boolean on, float x, float y) {
 		float w = 26, h = 14;
 		boolean hit = hot(id, x - 3, y - 3, w + 6, h + 6);
-		float t = follow(id ^ 0x33, on ? 1 : 0, true), c = Anim.clamp01(t);
+		float t = follow(id ^ 0x33, on ? 1 : 0, true), c = Anim.clamp01(t), near = Anim.clamp01(follow(id ^ 0x51, over(x - 3, y - 3, w + 6, h + 6) || focus == id ? 1 : 0, false));
+		if (near > 0.01f) ring(x - 1.5f, y - 1.5f, w + 3, h + 3, stepped ? 4 : 8.5f, 1, Theme.alpha(Theme.accent, 0.7f * near));
+		if (stepped) { // a lever in a slot, lit from below when it is on
+			rect(x, y + 1, w, h - 2, 3, Theme.mix(Theme.wash(0x26), Theme.alpha(Theme.accent, 0.42f), c));
+			if (c > 0.02f) glow(x + 3, y + h - 2, w - 6, 1, 0, 7, Theme.alpha(Theme.accent, 0.55f * c));
+			rect(x + 2, y + h - 3, w - 4, 1, 0, Theme.alpha(Theme.accent, c));
+			rect(x + 2 + (w - 4 - 9) * t, y + 3, 9, h - 7, 2, Theme.mix(Theme.MUTED, 0xFFFFFFFF, c));
+			focusRing(id, x, y, w, h, 3);
+			if (hit) click();
+			return hit;
+		}
 		if (c > 0.02f) glow(x, y, w, h, 7, 8, Theme.alpha(Theme.accent, 0.5f * c)); // the only lit thing on the page
 		rect(x, y, w, h, 7, Theme.mix(Theme.wash(0x30), Theme.accent, c));
 		float stretch = Math.min(4, Math.abs(spring(id ^ 0x33, 0, true).velocity) * 0.35f), kw = 10 + stretch;
@@ -328,7 +341,8 @@ public final class Ui extends Draw {
 		rect(x, y, w, 4, 2, Theme.wash(0x38));
 		rect(x, y, Math.max(4, at - x), 4, 2, Theme.accent);
 		float r = 4.6f + 1.6f * grab;
-		circle(at, y + 2, r, 0xFFFBFCFC);
+		if (stepped) rect(at - r * 0.62f, y + 2 - r * 1.1f, r * 1.24f, r * 2.2f, 2, 0xFFFBFCFC);
+		else circle(at, y + 2, r, 0xFFFBFCFC);
 		focusRing(id, x, y - 3, w, 10, 4);
 		return changed;
 	}
@@ -359,8 +373,10 @@ public final class Ui extends Draw {
 					picked = i;
 					click();
 				}
+				float near = i == current ? 0 : Anim.clamp01(follow((id + i + 1) ^ 0x5100, over(cx, y, ow, h) ? 1 : 0, false));
+				if (near > 0.01f) rect(cx + 1, y + 1, ow - 2, h - 2, 4, Theme.alpha(Theme.accent, 0.28f * near));
 				focusRing(id + i + 1, cx, y, ow, h, 5);
-				text(SdfFont.TEXT, T.t(options[i]), cx + 7, y + 4.2f, 8, i == current ? Theme.on(Theme.accent) : Theme.MUTED);
+				text(SdfFont.TEXT, T.t(options[i]), cx + 7, y + 4.2f, 8, i == current ? Theme.on(Theme.accent) : Theme.mix(Theme.MUTED, Theme.TEXT, near));
 				cx += ow;
 			}
 			return picked;
@@ -371,8 +387,9 @@ public final class Ui extends Draw {
 			openChoice = open ? 0 : id;
 			click();
 		}
-		rect(bx, y, bw, h, 6, over(bx, y, bw, h) || open ? Theme.wash(0x55) : Theme.wash(0x2E));
-		ring(bx, y, bw, h, 6, 0.7f, Theme.LINE);
+		float near = Anim.clamp01(follow(id ^ 0x51, over(bx, y, bw, h) || open || focus == id ? 1 : 0, false));
+		rect(bx, y, bw, h, 6, Theme.mix(Theme.wash(0x2E), Theme.alpha(Theme.accent, 0.30f), near));
+		ring(bx, y, bw, h, 6, 0.7f, Theme.mix(Theme.LINE, Theme.accent, 0.8f * near));
 		text(SdfFont.TEXT, fit(SdfFont.TEXT, T.t(options[current]), 8, bw - 24), bx + 8, y + 4.2f, 8, Theme.TEXT);
 		Icons.draw(this, "down", bx + bw - 14, y + 5, 8, Theme.MUTED);
 		focusRing(id, bx, y, bw, h, 6);
@@ -592,7 +609,7 @@ public final class Ui extends Draw {
 		return out;
 	}
 
-	private static final int[] SWATCHES = {0xFFFFFFFF, 0xFF8876F2, 0xFFE8463F, 0xFFE07F4F, 0xFFFFDD6B, 0xFFB9CF5A, 0xFF58B06A, 0xFF7CC4E6, 0xFF3C82C4, 0xFF1B262C};
+	private static final int[] SWATCHES = {0xFFFFFFFF, 0xFF00C8FF, 0xFFE8463F, 0xFFE07F4F, 0xFFFFDD6B, 0xFFB9CF5A, 0xFF58B06A, 0xFF7CC4E6, 0xFF3C82C4, 0xFF1B262C};
 
 	/** Swatches plus hue strip and alpha strip. Returns true while the colour changes. Height 32. */
 	public boolean color(int id, Setting.Color c, float x, float y, float w) {

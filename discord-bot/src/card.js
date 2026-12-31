@@ -62,7 +62,7 @@ async function awardChatXp(discordId) {
   await relayPost('/api/xp', { name: link.name, source: 'discord', amount: 15 + Math.floor(Math.random() * 11) });
 }
 
-// Relay level formula: level = 1 + floor(sqrt(xp / 25)). 100 season XP per battle pass tier, 50 tiers.
+// Relay level formula: level = 1 + floor(sqrt(xp / 25)). 500 XP per tier of the Atomic Journey, 100 tiers, no reset.
 function progressOf(p) {
   const level = p.level || 1;
   const from = 25 * (level - 1) ** 2;
@@ -74,7 +74,7 @@ function progressOf(p) {
     need: to - from,
     levelPart: clamp(((p.xp || 0) - from) / (to - from)),
     tier: p.tier || 0,
-    tierPart: (p.tier || 0) >= 50 ? 1 : clamp(((p.seasonXp || 0) % 100) / 100),
+    tierPart: (p.tier || 0) >= 100 ? 1 : clamp(((p.seasonXp || 0) % 500) / 500),
   };
 }
 
@@ -233,7 +233,7 @@ async function renderCard(data, skin, slim) {
     if (part > 0) box(ctx, X + 22, y + 80, Math.max(14, (W - 44) * part), 14, accent);
   };
   panel(210, 'LEVEL', String(p.level), `${p.into} / ${p.need} XP`, p.levelPart);
-  panel(330, 'BATTLE PASS', `Tier ${p.tier}`, `Season ${(data.season || 0) + 1}  ·  ${p.tier} / 50`, p.tierPart);
+  panel(330, 'ATOMIC JOURNEY', `Tier ${p.tier}`, data.prestige ? `${data.prestige} ${data.prestige === 1 ? 'star' : 'stars'}` : `${p.tier} of 100`, p.tierPart);
 
   ctx.fillStyle = '#9fb0c8';
   const who = data.discord ? `Discord: ${data.discord}` : 'Discord not linked  ·  use /link';
@@ -284,7 +284,7 @@ async function buildCard(raw) {
     embeds: [new EmbedBuilder().setColor(COLOR).setTitle(data.name).addFields(
       { name: 'Rank', value: data.rank, inline: true },
       { name: 'Level', value: String(p.level), inline: true },
-      { name: 'Battle Pass', value: `Tier ${p.tier} / 50`, inline: true },
+      { name: 'Atomic Journey', value: `Tier ${p.tier} of 100`, inline: true },
     )],
   };
 }

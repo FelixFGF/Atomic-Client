@@ -74,9 +74,13 @@ public final class Skies {
 			new Style("New Year's Eve", "Fireworks far away over a clear night", 0x232A4A),
 			new Style("Summer day", "Bright blue with soft white clouds", 0xB4D4F6),
 			new Style("Rose dawn", "Pink and gold morning with thin clouds", 0xF0B8A4),
+			new Style("Ringed world", "A planet with rings, moons and blue star clouds", 0x5C7688),
+			new Style("Ion storm", "Electric blue folds of light", 0x0C3A58),
+			new Style("Crystal aurora", "Northern lights broken by huge facets", 0x0A2C3C),
+			new Style("Glacier morning", "Clear blue with thin ice clouds", 0xCDEAF4),
 	};
 	private static final int CUSTOM = 30, NONE = 29; // fixed, saved profiles keep these numbers
-	private static final RenderPipeline[] WORLD = new RenderPipeline[STYLES.length], FLAT = new RenderPipeline[STYLES.length];
+	private static final RenderPipeline[] WORLD = new RenderPipeline[STYLES.length], FLAT = new RenderPipeline[STYLES.length], MAP = new RenderPipeline[STYLES.length];
 	private static final Scene SCENE = new Scene(), CARD = new Scene();
 	private static final Vector4f WHITE = new Vector4f(1);
 	private static final Vector3f ZERO = new Vector3f();
@@ -110,6 +114,7 @@ public final class Skies {
 		final Setting.Bool weather = bool("weather_sky", "Darker sky in rain and thunder", true);
 		final Setting.Bool clouds = bool("hide_clouds", "Hide vanilla clouds", true);
 		final Setting.Bool music = bool("music", "React to music", true);
+		final Setting.Num beat = num("beat", "How strongly the sky reacts to the beat", 20, 0, 100, 5, "%");
 		final Setting.Choice auto = choice("auto", "Change sky", 0, "Never", "Every song", "Every world");
 		final Setting.Color a = color("top", "Own colour: top", 0xFF0A2233);
 		final Setting.Color b = color("horizon", "Own colour: horizon", 0xFF7CC4E6);
@@ -152,6 +157,32 @@ public final class Skies {
 		WorldRenderEvents.BEFORE_ENTITIES.register(ctx -> dev.fgf.core.Safe.run("sky", Skies::draw));
 	}
 
+	/** The same sky as in the world, on the square map of the reflections. */
+	private static RenderPipeline mapped(int style) {
+		if (MAP[style] != null) return MAP[style];
+		return MAP[style] = RenderPipeline.builder().withLocation(FgfClient.id("pipeline/sky_" + style + "_map")).withVertexShader(FgfClient.id("core/skymap")).withFragmentShader(FgfClient.id("core/sky"))
+				.withShaderDefine("STYLE", style).withShaderDefine("WORLD").withShaderDefine("MAP").withUniform("FgfScene", UniformType.UNIFORM_BUFFER).withCull(false).withBlend(BlendFunction.TRANSLUCENT)
+				.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withDepthWrite(false).withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).build();
+	}
+
+	/** Paints the sky of this frame over the map. Call it after the sky itself. */
+	static void map(com.mojang.blaze3d.textures.GpuTextureView to, int from, int width, int rows) {
+		if (strength() < 0.01f || shown < 0) return;
+		SCENE.clock.y = strength();
+		var ubo = SCENE.upload();
+		try (RenderPass p = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "fgf sky on map", to, OptionalInt.empty())) {
+			p.setPipeline(mapped(shown));
+			p.setUniform("FgfScene", ubo);
+			p.enableScissor(0, from, width, rows);
+			p.draw(0, 3);
+		}
+	}
+
+	/** Radians the own sky is turned by, 0 for the sky of the game. */
+	static float turned() {
+		return strength() < 0.01f ? 0 : (float) Math.toRadians(module.turn.f());
+	}
+
 	private static RenderPipeline pipeline(int style, boolean world) {
 		RenderPipeline[] cache = world ? WORLD : FLAT;
 		if (cache[style] != null) return cache[style];
@@ -166,17 +197,31 @@ public final class Skies {
 	/** Compiles every style once, used by the start test so no shader error can hide. */
 	/** The sky in use is built while the world loads, not at the first look up. */
 	public static void warm() {
-		if (module != null && module.on() && style() != NONE) RenderSystem.getDevice().precompilePipeline(pipeline(style(), true));
+		if (module != null && module.on() && style() != NONE) {
+			RenderSystem.getDevice().precompilePipeline(pipeline(style(), true));
+			if (Wet.module != null && Wet.module.on()) RenderSystem.getDevice().precompilePipeline(mapped(style()));
+		}
 	}
 
 	public static int compileAll() {
 		int bad = 0;
 		for (int i = 0; i < STYLES.length; i++) for (boolean w : new boolean[]{true, false}) if (!RenderSystem.getDevice().precompilePipeline(pipeline(i, w)).isValid()) bad++;
+		for (int i = 0; i < STYLES.length; i++) if (!RenderSystem.getDevice().precompilePipeline(mapped(i)).isValid()) bad++;
 		return bad;
 	}
 
 	public static boolean active() {
 		return module != null && module.on() && !shaderPack.getAsBoolean();
+	}
+
+	/** 0 at night, 1 by day. */
+	public static float day() {
+		return daylight();
+	}
+
+	/** Radians, 0 = noon. */
+	public static float sunAngle() {
+		return state == null ? 0.7f : state.sunAngle;
 	}
 
 	private static float daylight() {
@@ -261,7 +306,7 @@ public final class Skies {
 		Scene s = SCENE;
 		clock += dt * m.speed.f();
 		s.clock.set(clock, strength(), dev.fgf.look.Crown.dark() > 0.01f ? dev.fgf.look.Crown.sky() : m.pattern.f(), m.life.f());
-		if (m.music.v) s.music.set(Beat.beat, Beat.loud, Beat.bass, Beat.treble);
+		if (m.music.v) s.music.set(Beat.beat, Beat.loud, Beat.bass, Beat.treble).mul(m.beat.f() / 100);
 		else s.music.set(0);
 		var level = net.minecraft.client.Minecraft.getInstance().level;
 		s.view.set(brightness(), storm(false), storm(true), module.weather.v && level != null && ((dev.fgf.mixin.SkyFlashInvoker) level).fgf$flash() > 0 ? 1 : 0);

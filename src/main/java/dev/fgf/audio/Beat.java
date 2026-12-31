@@ -9,6 +9,8 @@ public final class Beat {
 	public static volatile float beat, loud, bass, treble;
 	/** 0 in a break without drums, else 1. */
 	public static volatile float punch;
+	/** False only while the sound clearly has nobody singing. True when nothing is heard, so words are never held without a reason. */
+	public static volatile boolean voice = true;
 	/** Changes with every new song. */
 	public static volatile int song;
 	/** Shifts all reactions, for headphones with delay. Seconds. */
@@ -59,6 +61,9 @@ public final class Beat {
 	private record Clock(long last, double period, float sure, double bpm) {
 	}
 
+	/** Set when the player was paused, moved to another place or plays another song. The listener then starts to count anew. */
+	static volatile boolean anew;
+
 	private Beat() {
 	}
 
@@ -68,6 +73,7 @@ public final class Beat {
 		bass = t.bass;
 		treble = t.treble;
 		punch = t.punch;
+		voice = t.voice;
 		System.arraycopy(t.bands, 0, BANDS, 0, BANDS.length);
 		clock = t.bpm() > 0 ? new Clock(newestSampleNanos + (long) (t.lastBeat() * 1e9), t.periodSeconds() * 1e9, t.confidence, t.bpm()) : null;
 	}
@@ -75,6 +81,7 @@ public final class Beat {
 	static void silence() {
 		clock = null;
 		beat = loud = bass = treble = punch = 0;
+		voice = true;
 		java.util.Arrays.fill(BANDS, 0);
 	}
 
@@ -84,7 +91,7 @@ public final class Beat {
 		double dt = framed == 0 ? 0 : (now - framed) / 1e9;
 		framed = now;
 		boolean on = steady();
-		RUN.run(dt, on ? phase() : 0, on ? period() : 0);
+		RUN.run(dt, on ? measured() : 0, on ? period() : 0);
 		float k = 1 - (float) Math.exp(-3 * Math.min(dt, 0.25));
 		with += ((on ? punch : 0) - with) * k;
 		energy += (loud - energy) * k;
@@ -111,8 +118,12 @@ public final class Beat {
 		return RUN.dance;
 	}
 
-	/** 0 on the beat, rising to 1 right before the next one. */
+	/** 0 on the beat, rising to 1 right before the next one. Follows the measured beat without jumps. */
 	public static double phase() {
+		return RUN.beats - Math.floor(RUN.beats);
+	}
+
+	private static double measured() {
 		Clock c = clock;
 		if (c == null) return 0;
 		double p = (System.nanoTime() - delay * 1e9 - c.last) / c.period;

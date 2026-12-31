@@ -298,6 +298,14 @@ public final class Modrinth {
 	}
 
 	/** The newest release of this client on Modrinth if it is newer than the running one, else null. */
+	public static String own() {
+		return FabricLoader.getInstance().getModContainer("atomic-client").orElseThrow().getMetadata().getVersion().getFriendlyString();
+	}
+
+	public static boolean isNewer(String version, String own) throws net.fabricmc.loader.api.VersionParsingException {
+		return net.fabricmc.loader.api.Version.parse(version).compareTo(net.fabricmc.loader.api.Version.parse(own)) > 0;
+	}
+
 	public static Release latest() {
 		if (!Permission.UPDATES.granted()) return null;
 		try {
@@ -305,8 +313,7 @@ public final class Modrinth {
 			if (all.isEmpty()) return null;
 			JsonObject v = all.get(0).getAsJsonObject();
 			String newest = v.get("version_number").getAsString();
-			var own = FabricLoader.getInstance().getModContainer("atomic-client").orElseThrow().getMetadata().getVersion();
-			if (net.fabricmc.loader.api.Version.parse(newest).compareTo(own) <= 0) return null;
+			if (!isNewer(newest, own())) return null;
 			JsonObject f = v.getAsJsonArray("files").get(0).getAsJsonObject();
 			for (JsonElement e : v.getAsJsonArray("files")) if (e.getAsJsonObject().get("primary").getAsBoolean()) f = e.getAsJsonObject();
 			return new Release(newest, f.get("url").getAsString(), f.get("filename").getAsString(), f.getAsJsonObject("hashes").get("sha512").getAsString(), f.get("size").getAsLong());

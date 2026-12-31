@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.fgf.audio.Beat;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.util.Mth;
 
 import static dev.fgf.look.Emotes.arm;
@@ -115,6 +116,35 @@ final class More {
 			m.leftLeg.zRot = -0.75f * k;
 			knees(m, step(v, 2) == 0 ? 0 : -0.25f * v.hop, 0);
 		}, (p, v) -> p.translate(0, (step(v, 2) == 0 ? 0.75f : 0.05f) * v.hop, 0), null);
+		twerk(g);
+	}
+
+	/**
+	 * Hands on the knees, bent forward, the rear shakes twice a beat (hips from side to side, a little bounce) and every
+	 * second bar the head looks back over the shoulder with a grin. All curves are smooth sines of the beat, so it loops.
+	 */
+	private static void twerk(String g) {
+		final float bend = 0.95f; // the whole figure leans forward over the hips, so legs and arms are turned back against it
+		make("twerk", "Twerk", g, 0, (m, v) -> {
+			float in = v.in(0.5f), a = (float) (v.pos * Mth.TWO_PI), shake = Mth.sin(a * 2), look = 0.5f - 0.5f * Mth.cos((float) (v.pos / 8 * Mth.TWO_PI)); // a look every 8 beats
+			float t = bend * in;
+			m.rightLeg.setRotation(t + 0.10f * in + 0.10f * shake, 0, 0.32f * in);
+			m.leftLeg.setRotation(t + 0.10f * in - 0.10f * shake, 0, -0.32f * in);
+			m.body.yRot = -0.22f * shake * in;
+			float knee = 0.10f * Mth.sin(a * 2 + 0.6f);
+			arm(m.rightArm, t + 0.25f * in + knee, 0, 0.16f * in);
+			arm(m.leftArm, t + 0.25f * in + knee, 0, -0.16f * in);
+			m.head.xRot = (t * 0.85f - 0.10f * v.hit) * in;
+			m.head.yRot = (0.10f * shake + 0.75f * look) * in;
+			m.head.zRot = 0.14f * look * in * Mth.sin(a);
+		}, (p, v) -> {
+			float in = v.in(0.5f), a = (float) (v.pos * Mth.TWO_PI);
+			p.translate(0, -0.14f * in + 0.022f * Mth.sin(a * 4) * in, 0);
+			p.translate(0, 0.75f, 0);
+			p.mulPose(Axis.YP.rotationDegrees(7 * Mth.sin(a * 2) * in));
+			p.mulPose(Axis.XP.rotation(bend * in));
+			p.translate(0, -0.75f, 0);
+		}, null);
 	}
 
 	private static void stage() {
@@ -222,6 +252,18 @@ final class More {
 		return b < 0.35f ? 0 : b < 0.55f ? soft((b - 0.35f) / 0.2f) : b < 0.88f ? 1 : 1 - soft((b - 0.88f) / 0.12f);
 	}
 
+	/** The camp fire with its logs, forward blocks in front (negative). */
+	static void fire(PoseStack p, SubmitNodeCollector out, int light, Emotes.Move v, float forward, float turn) {
+		at(p, out, light, v, "campfire", 0, 0, forward, -90 + turn, 1, (part, q) -> {
+			if (!part.startsWith("flame")) return;
+			int i = part.charAt(5);
+			q.mulPose(Axis.YP.rotationDegrees(v.t * 60 + i * 40));
+			q.mulPose(Axis.ZP.rotationDegrees(5 * Mth.sin(v.t * 7 + i * 2)));
+			float f = 1 + 0.16f * Mth.sin(v.t * 13 + i * 1.7f) + 0.10f * Mth.sin(v.t * 23 + i) + 0.25f * Beat.with * v.hit;
+			q.scale(1.05f - 0.10f * (f - 1), f, 1.05f - 0.10f * (f - 1));
+		});
+	}
+
 	private static void outside() {
 		String g = "Outside";
 		var fire = make("campfire", "Campfire", g, 0, (m, v) -> {
@@ -231,14 +273,7 @@ final class More {
 			arm(m.leftArm, -1.25f - warm, 0.10f, -0.05f);
 			m.head.xRot = 0.18f + 0.04f * Mth.sin(v.t * 0.8f);
 			m.head.yRot += 0.18f * Mth.sin(v.t * 0.4f);
-		}, (p, v) -> p.translate(0, 0.33f - 0.70f, 0), (p, out, light, v, o) -> at(p, out, light, v, "campfire", 0, 0, -1.30f, -90, 1, (part, q) -> {
-			if (!part.startsWith("flame")) return;
-			int i = part.charAt(5);
-			q.mulPose(Axis.YP.rotationDegrees(v.t * 60 + i * 40));
-			q.mulPose(Axis.ZP.rotationDegrees(5 * Mth.sin(v.t * 7 + i * 2)));
-			float f = 1 + 0.16f * Mth.sin(v.t * 13 + i * 1.7f) + 0.10f * Mth.sin(v.t * 23 + i) + 0.25f * Beat.with * v.hit;
-			q.scale(1.05f - 0.10f * (f - 1), f, 1.05f - 0.10f * (f - 1));
-		}));
+		}, (p, v) -> p.translate(0, 0.33f - 0.70f, 0), (p, out, light, v, o) -> fire(p, out, light, v, -1.30f, 0));
 		fire.camera = 1.3f;
 		var tele = make("telescope", "Look at the stars", g, 0, (m, v) -> {
 			boolean point = bar(v, 16) > 0.7f;

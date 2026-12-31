@@ -16,7 +16,17 @@ flat in int kind;
 
 out vec4 fragColor;
 
+float plate(vec2 p, vec2 b) {
+    vec2 q = abs(p) - b;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+}
+
+// r > 0: round corners. r < 0: corners cut in two square steps of -r, like a pixel drawing.
 float box(vec2 p, vec2 b, float r) {
+    if (r < 0.0) {
+        r = min(-r, min(b.x, b.y) * 0.5);
+        return min(plate(p, b - vec2(r)), min(plate(p, b - vec2(2.0 * r, 0.0)), plate(p, b - vec2(0.0, 2.0 * r))));
+    }
     r = min(r, min(b.x, b.y));
     vec2 q = abs(p) - b + r;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;

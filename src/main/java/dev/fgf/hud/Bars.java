@@ -73,7 +73,7 @@ public final class Bars {
 			return gh - switch (kind) {
 				case 0, 1 -> 31.5f + height.f();
 				case 3 -> 30.5f;
-				case 5 -> 32 + height.f();
+				case 5 -> 32 + height.f() + (all.size() > 3 && !own(all.get(3)) ? 4 : 0); // the green number of the game stands higher than ours
 				default -> 41.5f + height.f();
 			} + moveY.f();
 		}
@@ -194,27 +194,34 @@ public final class Bars {
 		}
 	}
 
-	private static void moved(GuiGraphics g, Bar b, Runnable draw) {
-		g.pose().pushMatrix();
-		g.pose().translate(b.moveX.f(), b.moveY.f());
-		draw.run();
-		g.pose().popMatrix();
+	/** What the game draws, at the place and size the user gave this part. */
+	private static void game(net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement old, GuiGraphics g, net.minecraft.client.DeltaTracker t, int kind) {
+		var place = Places.self == null || !Places.self.on() ? null : Places.of(kind);
+		if (place == null) old.render(g, t);
+		else if (place.begin(g)) {
+			old.render(g, t);
+			place.end(g);
+		}
+	}
+
+	/** True while this client draws the bar. False: the game does, and the number of the level belongs to it as well. */
+	private static boolean own(Bar b) {
+		var mc = Minecraft.getInstance();
+		if (!b.on() || b.look.v == 4) return false; // look 4: the game's own hearts, food or XP bar, at the place and size of the HUD parts
+		if (b.kind != 3 || mc.player == null) return true;
+		// the same place also holds the jump bar of a horse and the player locator
+		return mc.gameMode != null && mc.gameMode.hasExperience() && mc.player.jumpableVehicle() == null && (b.locator.v || !mc.player.connection.getWaypointManager().hasWaypoints());
 	}
 
 	private static Bar add(Identifier element, Bar b) {
 		Modules.add(b);
 		HudElementRegistry.replaceElement(element, old -> (g, t) -> {
-			var mc = Minecraft.getInstance();
-			boolean own = b.on();
-			if (own && b.kind == 3 && mc.player != null) // the same place also holds the jump bar of a horse and the player locator
-				own = mc.gameMode != null && mc.gameMode.hasExperience() && mc.player.jumpableVehicle() == null && (b.locator.v || !mc.player.connection.getWaypointManager().hasWaypoints());
-			if (own && b.look.v == 4) moved(g, b, () -> old.render(g, t)); // the game's own hearts, food or XP bar, just somewhere else
-			else if (own) try {
+			if (own(b)) try {
 				b.draw(g);
 			} catch (RuntimeException e) {
 				dev.fgf.core.Safe.failed(b, e);
 			}
-			else old.render(g, t);
+			else game(old, g, t, b.kind == 0 ? Places.LIFE : b.kind == 1 ? Places.FOOD : b.kind == 2 ? Places.ARMOR : b.kind == 3 ? Places.XP_BAR : Places.AIR);
 		});
 		return b;
 	}
@@ -234,8 +241,7 @@ public final class Bars {
 				add(VanillaHudElements.AIR_BAR, new Bar(4, "bar_air", "Air bar", 0xFF62B6E8, 81, 7, 0, "Air under water as a bar instead of bubbles.")),
 				totem);
 		HudElementRegistry.replaceElement(VanillaHudElements.EXPERIENCE_LEVEL, old -> (g, t) -> {
-			if (!level.on()) old.render(g, t);
-			else if (level.look.v == 4) moved(g, level, () -> old.render(g, t));
+			if (!own(level)) game(old, g, t, Places.XP_NUMBER);
 		});
 	}
 }

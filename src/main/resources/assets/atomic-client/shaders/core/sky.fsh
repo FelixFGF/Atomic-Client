@@ -4,6 +4,10 @@
 
 #moj_import <atomic-client:fgf.glsl>
 
+#ifdef MAP // the whole sky on a small square, for the reflections
+#moj_import <atomic-client:skymap.glsl>
+#endif
+
 in vec3 ray;
 
 out vec4 fragColor;
@@ -298,12 +302,12 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
     c = mix(vec3(0.02, 0.022, 0.075), vec3(0.07, 0.06, 0.19), idn);
     c += mix(vec3(0.49, 0.56, 0.96), vec3(0.83, 0.39, 0.92), idn) * (smoothstep(0.075, 0.0, e) + 0.35 * exp(-e * 9.0)) * pat * (0.85 + 0.7 * beat);
     starMask = 0.5;
-#elif STYLE == 22 // FGF signature: violet galaxy with the double F as a star sign
+#elif STYLE == 22 // Atomic: glacier blue galaxy with the atom as a star sign
     vec3 q = d * 2.2 + vec3(t * 0.008, 0.0, 0.0);
     float w = fbm3(q), n = fbm3(q * 1.6 + w * 2.1);
     float diag = exp(-pow(dot(d, normalize(vec3(0.5, -0.6, 0.6))), 2.0) * 5.0);
-    c = vec3(0.045, 0.012, 0.13) + vec3(0.38, 0.09, 0.72) * smoothstep(0.25, 0.8, n) * pat;
-    c += vec3(1.0, 0.42, 0.95) * pow(smoothstep(0.42, 0.88, n), 2.0) * diag * 1.2 * pat;
+    c = vec3(0.008, 0.030, 0.075) + vec3(0.03, 0.26, 0.60) * smoothstep(0.25, 0.8, n) * pat;
+    c += vec3(0.42, 0.92, 1.0) * pow(smoothstep(0.42, 0.88, n), 2.0) * diag * 1.2 * pat;
     c += vec3(0.20, 0.24, 1.0) * smoothstep(0.35, 0.8, w) * (1.0 - diag) * 0.55 * pat;
     vec3 h = normalize(vec3(0.0, 0.62, -0.78));
     vec3 u = vec3(1.0, 0.0, 0.0), v = cross(u, h);
@@ -447,6 +451,66 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
     c += vec3(1.0, 0.55, 0.62) * exp(-abs(up - 0.12) * 6.0) * 0.30;
     c += cloudsLayer(d, t * 0.3, vec3(0.55, 0.30, 0.45), vec3(1.0, 0.82, 0.70), 0.55, 2.2) * smoothstep(0.03, 0.25, up) * 0.45 * pat;
     starMask = 0.15;
+#elif STYLE == 34 // ringed world: a planet with rings, moons, blue star clouds, a bright bank of haze on the horizon
+    vec3 q = d * 2.0 + vec3(t * 0.006, 0.0, 0.0);
+    float w = fbm3(q + 3.0), n = fbm3(q * 1.7 + w * 2.0);
+    c = grade(vec3(0.030, 0.050, 0.090), vec3(0.004, 0.008, 0.024), up);
+    c += vec3(0.05, 0.32, 0.72) * smoothstep(0.32, 0.76, n) * pat + vec3(0.55, 0.90, 1.0) * pow(smoothstep(0.47, 0.88, n), 2.0) * 0.8 * pat;
+    c += vec3(0.12, 0.18, 0.60) * smoothstep(0.38, 0.80, w) * 0.6 * pat;
+    c += starField(normalize(d + 0.03), 0.8, t) * 0.5 * Show.x;
+    vec3 sun = normalize(vec3(-0.7, 0.35, 0.5));
+    for (int i = 0; i < 4; i++) { // 0 = the planet, the others are moons
+        vec3 h = i == 0 ? normalize(vec3(0.62, 0.52, -0.62)) : i == 1 ? normalize(vec3(-0.80, 0.34, -0.45)) : i == 2 ? normalize(vec3(-0.30, 0.22, 0.90)) : normalize(vec3(0.10, 0.30, -0.95));
+        float r = i == 0 ? 0.24 : i == 1 ? 0.085 : i == 2 ? 0.055 : 0.030, facing = dot(d, h);
+        if (facing < 0.55) continue;
+        vec3 u = normalize(cross(vec3(0.0, 1.0, 0.0), h)), v = cross(h, u);
+        vec2 p = vec2(dot(d, u), dot(d, v)) / facing / r;
+        float l = length(p), veil = smoothstep(0.02, 0.30, up);
+        if (i == 0) p = mat2(0.93, 0.36, -0.36, 0.93) * p;
+        if (l < 1.0) {
+            float z = sqrt(1.0 - l * l);
+            vec3 no = normalize(u * p.x + v * p.y - h * z);
+            float lit = smoothstep(-0.15, 0.9, dot(no, sun));
+            float bands = i == 0 ? fbm2(vec2(p.x * 0.7 + t * 0.01, p.y * 5.0 + 0.6 * fbm2(p * 3.0))) : fbm2(p * 4.0 + float(i) * 9.0);
+            vec3 skin = i == 0 ? mix(vec3(0.05, 0.22, 0.34), vec3(0.62, 0.88, 0.94), bands) : mix(vec3(0.20, 0.23, 0.28), vec3(0.72, 0.78, 0.84), bands);
+            c = mix(c, skin * (0.06 + 1.1 * lit) + vec3(0.15, 0.55, 0.85) * pow(1.0 - z, 3.0) * 0.5, smoothstep(1.0, 0.985, l) * veil);
+            starMask = 0.0;
+        } else c += vec3(0.12, 0.45, 0.75) * exp(-(l - 1.0) * 9.0) * 0.22 * veil;
+        if (i == 0) {
+            vec2 e = vec2(p.x, p.y * 3.4);
+            float ring = length(e), grain = fgfNoise2(vec2(ring * 26.0, 1.0)) * 0.6 + fgfNoise2(vec2(ring * 70.0, 5.0)) * 0.4;
+            float a = smoothstep(1.32, 1.40, ring) * smoothstep(2.35, 2.25, ring) * (0.35 + 0.65 * grain) * (1.0 - 0.85 * smoothstep(0.04, 0.0, abs(ring - 1.92)));
+            if (l < 1.0 && p.y > 0.0) a = 0.0; // the far half runs behind the planet
+            c = mix(c, mix(vec3(0.35, 0.50, 0.60), vec3(0.88, 0.95, 1.0), grain), a * 0.85 * veil);
+        }
+    }
+    c = mix(c, vec3(0.74, 0.82, 0.90), exp(-abs(up) * 11.0) * 0.85);
+#elif STYLE == 35 // ion storm: folds of electric light with a web of sparks
+    c = grade(vec3(0.02, 0.09, 0.16), vec3(0.003, 0.010, 0.030), up);
+    vec2 p = d.xz / (abs(up) + 0.30) * 1.3;
+    float a = fbm2(p + vec2(t * 0.05, -t * 0.03)), b = fbm2(p * 1.7 + a * 2.2 - t * 0.06);
+    float f = pow(1.0 - abs(b * 2.0 - 1.0), 7.0), g = pow(1.0 - abs(fbm2(p * 3.1 - a * 2.0 + t * 0.09) * 2.0 - 1.0), 14.0);
+    float open = smoothstep(0.0, 0.25, up);
+    c += (vec3(0.0, 0.45, 0.85) * f * 0.65 + vec3(0.65, 0.96, 1.0) * f * f * 0.55 + vec3(0.25, 0.80, 1.0) * g * 0.6) * open * pat * (1.0 + 0.8 * beat);
+    c += vec3(0.10, 0.40, 0.62) * exp(-abs(up) * 9.0) * 0.6;
+    starMask = 1.0 - 0.8 * f * open;
+#elif STYLE == 36 // crystal aurora: curtains of light broken by huge facets
+    c = grade(vec3(0.015, 0.06, 0.10), vec3(0.004, 0.012, 0.035), up);
+    vec2 p = d.xz / (abs(up) + 0.45) * 3.0, cell = floor(p);
+    float near = 9.0, second = 9.0, id = 0.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 o = vec2(x, y), at = o + hash22(cell + o) - fract(p);
+        float l = dot(at, at);
+        if (l < near) { second = near; near = l; id = hash2(cell + o + 3.0); } else second = min(second, l);
+    }
+    vec3 bent = normalize(d + (vec3(id, fract(id * 7.3), fract(id * 13.1)) - 0.5) * 0.16);
+    c += auroraBand(bent, t, vec3(0.05, 0.95, 0.85), vec3(0.10, 0.42, 1.0), 0.6) * 1.15 * pat * (1.0 + 0.5 * beat);
+    c += vec3(0.45, 0.90, 1.0) * smoothstep(0.05, 0.0, sqrt(second) - sqrt(near)) * 0.10 * smoothstep(0.05, 0.4, up) * pat;
+#elif STYLE == 37 // glacier morning: clear blue with thin ice clouds, for bright days
+    c = grade(vec3(0.80, 0.93, 0.98), vec3(0.10, 0.42, 0.72), up);
+    c += cloudsLayer(d, t * 0.25, vec3(0.10, 0.12, 0.13), vec3(0.24, 0.25, 0.25), 0.52, 2.6) * smoothstep(0.03, 0.3, up) * pat;
+    c += vec3(0.9, 1.0, 1.0) * exp(-abs(up) * 12.0) * 0.12;
+    starMask = 0.0;
 #else // custom colours
     c = mix(ColorB.rgb, ColorA.rgb, smoothstep(-0.02, 0.65, up));
     c += auroraBand(d, t, ColorC.rgb, mix(ColorC.rgb, ColorB.rgb, 0.6), 1.0) * pat * (1.0 + 0.6 * beat);
@@ -455,23 +519,30 @@ vec3 paint(vec3 d, float t, float beat, float loud, out float starMask) {
 }
 
 void main() {
+#ifdef MAP
+    vec3 d = skyFromMap(ray.xy);
+#else
     vec3 d = normalize(ray);
+#endif
     float t = Clock.x, beat = Music.x;
     float mask;
     vec3 c = paint(d, t, beat, Music.y, mask);
 #ifdef WORLD // the flat pictures carry the shape of the screen in View
     // bright by day: a blue day sky that keeps a little of the chosen one, the stars go
-    vec3 day = grade(vec3(0.72, 0.84, 0.98), vec3(0.30, 0.54, 0.92), d.y);
-    c = mix(c, mix(day, c, 0.18) + cloudsLayer(d, t * 0.4, vec3(0.25), vec3(0.38), 0.55, 1.6) * smoothstep(0.03, 0.25, d.y), View.x);
+    if (View.x > 0.001) {
+        vec3 day = grade(vec3(0.72, 0.84, 0.98), vec3(0.30, 0.54, 0.92), d.y);
+        if (d.y > 0.03) day += cloudsLayer(d, t * 0.4, vec3(0.25), vec3(0.38), 0.55, 1.6) * smoothstep(0.03, 0.25, d.y) / 0.82;
+        c = mix(c, mix(day, c, 0.18), View.x);
+    }
     mask *= (1.0 - View.x) * (1.0 - View.y);
     float rain = View.y;
 #else
     float rain = 0.0;
 #endif
     float horizon = smoothstep(-0.02, 0.18, d.y);
-    c += starField(d, 0.42, t) * mask * Show.x * horizon;
-    c += constellations(d, t) * mask * Show.y * horizon;
-    c += shootingStars(d, t, 0.22, 0.32) * Show.z * horizon * max(mask, 0.3) * (1.0 - rain);
+    if (mask * Show.x * horizon > 0.001) c += starField(d, 0.42, t) * mask * Show.x * horizon;
+    if (mask * Show.y * horizon > 0.001) c += constellations(d, t) * mask * Show.y * horizon;
+    if (Show.z * horizon > 0.001) c += shootingStars(d, t, 0.22, 0.32) * Show.z * horizon * max(mask, 0.3) * (1.0 - rain);
 #if STYLE != 27 && STYLE != 29
     if (Show.w > 0.5) {
 #if STYLE == 16

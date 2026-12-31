@@ -10,6 +10,7 @@ import dev.fgf.ui.Anim;
 import dev.fgf.ui.SdfFont;
 import dev.fgf.ui.Theme;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
@@ -31,6 +32,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 	private final Setting.Num chaos = num("chaos", "How jumbled", 0.8, 0, 1, 0.1, "");
 	private final Setting.Num life = num("life", "Time in the air (moving modes)", 3.5, 1, 9, 0.5, " s");
 	private final Setting.Choice place = choice("place", "Place", 0, "Stays in front of you", "Stands in the world", "High in the sky");
+	private final Setting.Bool keepFree = bool("keep_free", "Keep out of blocks", true);
 	private final Setting.Choice entrance = choice("entrance", "Appear", 0, "Letter by letter", "Rise", "Drop in", "Grow");
 	private final Setting.Choice ending = choice("ending", "Disappear", 0, ENDS);
 	private final Setting.Choice font = choice("font", "Font", 0, "Wide", "Bold", "Text", "Tech", "Brush");
@@ -48,7 +50,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 	/** Where a line stands: centre of its lowest row, looking direction, size of a letter, height of the ground. */
 	private static final class Stand {
 		double x, y, z, ground, ex, ey, ez; // e = your eyes when the line began
-		float yaw, em;
+		float yaw, em, half = 3; // half = half width of the line in letter sizes
 		int rows;
 
 		Stand copy() {
@@ -63,6 +65,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 			s.yaw = yaw;
 			s.em = em;
 			s.rows = rows;
+			s.half = half;
 			return s;
 		}
 	}
@@ -70,7 +73,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 	private static final class Flying {
 		int[] letters = {};
 		double born, left; // seconds of the own clock, left = 0 while the word stands
-		float sung, x, y, z, scale, yaw, roll, width, seed;
+		float sung, x, y, z, scale, yaw, roll, width, seed, lift;
 		int row, color, end, mode;
 		Stand at;
 	}
@@ -132,6 +135,11 @@ public final class SkyLyrics extends Module implements Air.Effect {
 		stand.rows = row + 1;
 		lineMode = mode.v == MIX ? new int[]{JUMBLED, SLAM, RISE, ORBIT, SPIRAL}[Math.floorMod(line * 3 + (line >> 2), 5)] : mode.v;
 		if (lineMode == JUMBLED) jumble(l);
+		stand.half = 1;
+		for (int i = 0; i < n; i++) {
+			float wide = font().width(l.words().get(i).text(), 1, 0) / 2;
+			stand.half = Math.max(stand.half, lineMode == JUMBLED ? Math.abs(spots[i][0]) + wide * spots[i][3] : Math.abs(places[i]) + wide);
+		}
 	}
 
 	/** Throws the words around a loose reading order. Every word takes the free spot closest to where it belongs. */
@@ -187,6 +195,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 			f.roll = o[5];
 		}
 		f.at = null;
+		f.lift = 0;
 		f.end = ending.v == ENDS.length - 1 ? (int) (hash(line * 7 + 3) * (ENDS.length - 1)) : ending.v;
 		f.color = switch (paint.v) {
 			case 1 -> 0xFFFFFFFF;
@@ -207,8 +216,108 @@ public final class SkyLyrics extends Module implements Air.Effect {
 		standing = false;
 	}
 
+	// ---- keeping out of blocks ----
+
+	/** One way to leave the wished place: nearer (part of the distance), higher (blocks), turned (radians), smaller (part of the size). */
+	private record Way(float near, float up, float turn, float small) {
+		float cost() { // height costs most: a line far above you is out of sight
+			return up * 2.5f + (1 - near) * 7 + Math.abs(turn) * 4 + (1 - small) * 7;
+		}
+	}
+
+	private static final Way[] WAYS = ways();
+
+	private static Way[] ways() {
+		var list = new java.util.ArrayList<Way>();
+		for (float near : new float[]{1, 0.8f, 0.62f, 0.46f, 0.33f, 0.22f})
+			for (float up : new float[]{0, 0.5f, 1, 1.5f, 2, 3, 4, 5, 6, 8, 11, 15})
+				for (float turn : new float[]{0, -0.35f, 0.35f, -0.75f, 0.75f, -1.3f, 1.3f})
+					for (float small : new float[]{1, 0.72f, 0.5f, 0.34f}) list.add(new Way(near, up, turn, small));
+		list.sort(java.util.Comparator.comparingDouble(Way::cost));
+		return list.toArray(Way[]::new);
+	}
+
+	private Way way = new Way(1, 0, 0, 1);
+	private double looked;
+	private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+
+	private static boolean blocked(Minecraft mc, double x, double y, double z) {
+		var at = new BlockPos(Mth.floor(x), Mth.floor(y), Mth.floor(z));
+		var state = mc.level.getBlockState(at);
+		if (!state.getFluidState().isEmpty() && !mc.player.isUnderWater()) return true;
+		var shape = state.getShape(mc.level, at);
+		return !shape.isEmpty() && shape.bounds().move(at).inflate(0.04).contains(x, y, z);
+	}
+
+	/** Every place of the line's box, a third of a block apart, and the way to see it. */
+	private boolean clear(Minecraft mc, Vec3 eye, double x, double y, double z, float yaw, float em) {
+		float half = stand.half * em, low = -0.6f * em, top = (stand.rows * 1.25f - 0.4f) * em, deep = lineMode == JUMBLED ? 1.5f * chaos.f() * em : depth.f() * em;
+		double rx = -Mth.cos(yaw), rz = Mth.sin(yaw), fx = Mth.sin(yaw), fz = Mth.cos(yaw);
+		int across = Mth.ceil(2 * half / 0.45f), high = Mth.ceil((top - low) / 0.45f), back = Mth.ceil(2 * deep / 0.6f);
+		for (int i = 0; i <= across; i++) for (int j = 0; j <= high; j++) for (int k = 0; k <= back; k++) {
+			double u = -half + 2 * half * i / Math.max(1, across), v = low + (top - low) * j / Math.max(1, high), d = back == 0 ? 0 : -deep + 2 * deep * k / back;
+			if (blocked(mc, x + rx * u + fx * d, y + v, z + rz * u + fz * d)) return false;
+		}
+		for (float u : new float[]{-half, 0, half}) for (float v : new float[]{low, top}) {
+			var hit = mc.level.clip(new ClipContext(eye, new Vec3(x + rx * u, y + v, z + rz * u), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
+			if (hit.getType() != HitResult.Type.MISS) return false;
+		}
+		return true;
+	}
+
+	/** The nearest free place to the wished one. Stays with the last one while it is free, so nothing jumps to and fro. */
+	private void free(Minecraft mc, Vec3 eye, float yaw, float want, double wishY, float smooth) {
+		Way found = null;
+		if (smooth < 1 && clock - looked < 0.4 && at(mc, eye, yaw, want, wishY, way)) found = way;
+		else {
+			looked = clock;
+			for (Way w : WAYS) {
+				if (!at(mc, eye, yaw, want, wishY, w)) continue;
+				// only move back when the better place is clearly better
+				found = smooth < 1 && w.cost() > way.cost() - 0.8f && at(mc, eye, yaw, want, wishY, way) ? way : w;
+				break;
+			}
+		}
+		if (found == null) found = new Way(0.22f, 0, 0, 0.34f); // boxed in: small and close, the letters in blocks are left out
+		way = found;
+		float a = yaw + found.turn, dist = Math.max(1.6f, want * found.near), em = 0.11f * dist * size.f() * found.small;
+		double x = eye.x + Mth.sin(a) * dist, y = height(eye, wishY, dist, want) + found.up, z = eye.z + Mth.cos(a) * dist, floor = y - 24;
+		for (int i = -2; i <= 2; i++) {
+			Vec3 top = new Vec3(x - Mth.cos(a) * stand.half * em * i / 2, y, z + Mth.sin(a) * stand.half * em * i / 2);
+			var hit = mc.level.clip(new ClipContext(top, top.add(0, -24, 0), ClipContext.Block.VISUAL, ClipContext.Fluid.ANY, mc.player));
+			if (hit.getType() != HitResult.Type.MISS) floor = Math.max(floor, hit.getLocation().y);
+		}
+		stand.x += (x - stand.x) * smooth;
+		stand.y += (y - stand.y) * smooth;
+		stand.z += (z - stand.z) * smooth;
+		stand.em += (em - stand.em) * smooth;
+		stand.ground = floor;
+		stand.yaw = yaw;
+		shown = a;
+	}
+
+	/** A nearer line is also less high, so it is seen at the same angle. */
+	private static double height(Vec3 eye, double wishY, float dist, float want) {
+		return eye.y + (wishY - eye.y) * Math.min(1, dist / want);
+	}
+
+	/** The direction the line faces after giving way. */
+	private float shown;
+
+	private boolean at(Minecraft mc, Vec3 eye, float yaw, float want, double wishY, Way w) {
+		float a = yaw + w.turn, dist = Math.max(1.6f, want * w.near), em = 0.11f * dist * size.f() * w.small;
+		double y = height(eye, wishY, dist, want) + w.up;
+		return clear(mc, eye, eye.x + Mth.sin(a) * dist, y, eye.z + Mth.cos(a) * dist, a, em);
+	}
+
 	/** Finds a free place ahead: closer in front of walls, above the ground, below the ceiling. */
-	private void settle(Minecraft mc, Vec3 eye, float yaw) {
+	private void settle(Minecraft mc, Vec3 eye, float yaw, float smooth) {
+		if (keepFree.v) {
+			boolean sky = place.v == 2;
+			free(mc, eye, yaw, sky ? Math.max(far.f(), 24) : far.f(), eye.y + high.v + (sky ? 14 : 0), smooth);
+			return;
+		}
+		shown = yaw;
 		float want = far.f(), dx = Mth.sin(yaw), dz = Mth.cos(yaw);
 		double y = eye.y + high.v;
 		if (place.v == 2) { // high in the sky: no walls or floor to mind, and large enough to read from below
@@ -262,7 +371,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 			if (place.v == 0 && lineMode < SLAM) {
 				float off = Mth.wrapDegrees((float) Math.toDegrees(look - stand.yaw)), free = 14; // small looks around do not drag the text along
 				if (Math.abs(off) > free) stand.yaw += (float) Math.toRadians(off - Math.signum(off) * free) * (1 - (float) Math.exp(-7 * dt));
-				settle(mc, cam, stand.yaw);
+				settle(mc, cam, stand.yaw, 1 - (float) Math.exp(-9 * dt));
 			}
 		}
 		for (Flying f : words) if (f != null && f.letters.length > 0) word(f, f.at == null ? stand : f.at, normal, bright, cam);
@@ -274,7 +383,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 			if (standing) release();
 			song = Beat.song;
 			line = now;
-			word = now < 0 ? -1 : wordAt(l.lines().get(now), t);
+			word = now < 0 ? -1 : l.sung(l.lines().get(now), t, true, 0) - 1;
 			if (now >= 0) layout(l.lines().get(now));
 		}
 		last = t;
@@ -286,7 +395,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 			word = -1;
 		}
 		if (word < 0 || rows.length != cur.words().size()) layout(cur);
-		int w = wordAt(cur, t);
+		int w = l.sung(cur, t, Beat.voice, word + 1) - 1;
 		while (word < w) {
 			word++;
 			if (!standing) {
@@ -296,17 +405,11 @@ public final class SkyLyrics extends Module implements Air.Effect {
 				stand.ex = eye.x;
 				stand.ey = eye.y;
 				stand.ez = eye.z;
-				settle(mc, mc.gameRenderer.getMainCamera().position(), (float) Math.toRadians(-mc.gameRenderer.getMainCamera().yRot()));
+				settle(mc, mc.gameRenderer.getMainCamera().position(), (float) Math.toRadians(-mc.gameRenderer.getMainCamera().yRot()), 1);
 			}
 			spawn(cur.words().get(word), now * 131 + word * 17, word);
 		}
 		if (standing && lineMode <= SLAM && t > cur.end() + stay.v) release();
-	}
-
-	private static int wordAt(Lyrics.Line line, double t) {
-		int w = -1;
-		while (w + 1 < line.words().size() && line.words().get(w + 1).start() <= t) w++;
-		return w;
 	}
 
 	/** Pose of a moving word. Returns how visible it is. */
@@ -360,6 +463,13 @@ public final class SkyLyrics extends Module implements Air.Effect {
 		}
 		float ox = (float) (s.ex - cam.x), oz = (float) (s.ez - cam.z), x = ox + Mth.sin(yaw) * dist, z = oz + Mth.cos(yaw) * dist;
 		double y = Math.max(s.ey + up, s.ground + 0.7 * em + 0.2);
+		if (keepFree.v) { // rise above whatever is in the way, softly
+			var mc = Minecraft.getInstance();
+			float need = 0;
+			while (need < 20 && blocked(mc, cam.x + x, y + need, cam.z + z)) need += 0.5f;
+			f.lift += (need - f.lift) * (need > f.lift ? 0.3f : 0.04f);
+			y += f.lift;
+		}
 		m.translation(x, (float) (y - cam.y), z).rotateY((float) Math.atan2(ox - x, oz - z) + turn).rotateX(f.mode == GIANT ? 0.3f : 0).rotateZ(roll).scale(em);
 		return a;
 	}
@@ -373,7 +483,7 @@ public final class SkyLyrics extends Module implements Air.Effect {
 		SdfFont font = font();
 		int n = f.letters.length;
 		float beat = gone > 0 ? 1 : 1 + 0.10f * pulse.f() * Beat.beat, pen = -f.width / 2, seen = 1;
-		if (f.mode < SLAM) m.translation((float) (s.x - cam.x), (float) (s.y - cam.y), (float) (s.z - cam.z)).rotateY(s.yaw + Mth.PI).scale(s.em).translate(f.x, f.y, f.z).rotateY(f.yaw).rotateZ(f.roll).scale(beat * f.scale);
+		if (f.mode < SLAM) m.translation((float) (s.x - cam.x), (float) (s.y - cam.y), (float) (s.z - cam.z)).rotateY((keepFree.v ? (float) Math.atan2(s.x - s.ex, s.z - s.ez) : s.yaw) + Mth.PI).scale(s.em).translate(f.x, f.y, f.z).rotateY(f.yaw).rotateZ(f.roll).scale(beat * f.scale);
 		else {
 			seen = move(f, s, age - gone, cam); // a word that leaves stops where it is
 			m.scale(beat);
@@ -416,7 +526,11 @@ public final class SkyLyrics extends Module implements Air.Effect {
 					a *= 1 - t;
 				}
 			}
-			if (a > 0.01f) {
+			if (keepFree.v && a > 0.01f) { // whatever still is inside a block (boxed in, on the way there) is not shown
+			one.transformPosition(0, 0, 0, at);
+			if (blocked(Minecraft.getInstance(), cam.x + at.x, cam.y + at.y, cam.z + at.z)) a = 0;
+		}
+		if (a > 0.01f) {
 				if (shadow.v && f.mode != GIANT) shade(normal, font, f.letters[i], -adv / 2, s, cam, a);
 				if (glow.v > 0) bright.letter(font, f.letters[i], -adv / 2, one, 0.01f, Theme.alpha(f.color, a * glow.f() * 0.35f), 0.95f);
 				for (int k = slices; k > 0; k--) { // the sides get darker towards the back, like a lit solid

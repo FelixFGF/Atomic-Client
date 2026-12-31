@@ -1,8 +1,8 @@
 package dev.fgf.ui;
 
 /**
- * All colours and radii, ARGB. The idea: one quiet dark surface and one flat accent, no gradients.
- * The accent only marks what is switched on or selected.
+ * All colours and corners, ARGB. The idea: a reactor pool seen from above. Dark blue water, square cut parts, and light
+ * only where something is switched on: it comes from below, in the blue such pools really glow in.
  */
 public final class Theme {
 	/** name, window, side column, line and tint, text, muted text, faint text, accent, logo */
@@ -10,7 +10,8 @@ public final class Theme {
 	}
 
 	public static final Look[] LOOKS = {
-			new Look("Violet", 0xFF1B1B27, 0xFF14141E, 0xFFCBCBE6, 0xFFF4F3FA, 0xFFB2B0C8, 0xFF7D7B95, 0xFF8876F2, 0xFF9C8CFF),
+			new Look("Reactor", 0xFF0F1B24, 0xFF0A131A, 0xFFB4DCEC, 0xFFF0F8FB, 0xFF9FB8C5, 0xFF6B8593, 0xFF00C8FF, 0xFF6FDDFF),
+			new Look("Harbour", 0xFF11232A, 0xFF0C1A20, 0xFFB6DDD8, 0xFFF0F9F7, 0xFF9FBDB9, 0xFF6A8985, 0xFF2AD4B6, 0xFF7FEAD6),
 			new Look("Lantern", 0xFF15212A, 0xFF101A21, 0xFFB9D3DF, 0xFFF1F5F5, 0xFFA9BCC4, 0xFF738992, 0xFFF3B04B, 0xFF7CC4E6),
 			new Look("Christmas", 0xFF16302A, 0xFF102620, 0xFFC4DDCB, 0xFFFBF6EA, 0xFFB4C9BB, 0xFF7C9688, 0xFFE8463F, 0xFFF4EBD6),
 			new Look("Frost", 0xFF20323F, 0xFF192833, 0xFFD5EAF4, 0xFFF6FBFD, 0xFFB6CBD6, 0xFF7F98A5, 0xFF9BE0F2, 0xFFE4F5FB),
@@ -24,6 +25,14 @@ public final class Theme {
 	public static final int GOOD = 0xFF79C98B, WARN = 0xFFF0C35A, BAD = 0xFFEF6A5B;
 	/** Outer windows, controls, tiny marks. */
 	public static final float R_LARGE = 10, R = 5, R_SMALL = 3;
+	/** Corners in square steps instead of round ones. */
+	public static boolean stepped = true;
+
+	/** The step for a corner that would have this radius, negative: that is how the shader tells them apart. */
+	static float step(float r) {
+		return r <= 0 ? 0 : r <= 3.5f ? -0.75f : r <= 7 ? -1.25f : -2;
+	}
+
 	/** 0 clear .. 1 solid, how much of the world shows through windows. */
 	public static float solid = 0.92f;
 

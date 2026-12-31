@@ -14,7 +14,6 @@ import net.minecraft.client.Minecraft;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Random;
 
 /** At midnight between 31 December and 1 January fireworks rise at the horizon, in every world and on every server. Only on this screen. */
 public final class Midnight extends Module {
@@ -22,12 +21,11 @@ public final class Midnight extends Module {
 	private final Setting.Num volume = num("volume", "Volume", 60, 0, 100, 5, "%"), minutes = num("minutes", "Length", 5, 1, 30, 1, " min"), far = num("far", "Distance", 110, 40, 220, 10, " blocks"), amount = num("amount", "Amount", 100, 20, 200, 10, "%"), size = num("size", "Size of the fireworks", 100, 50, 200, 10, "%");
 	private final Setting.Choice where = choice("where", "Where", 0, "Where I look", "All around");
 	private final Setting.Bool count = bool("count", "Countdown", true), year = bool("year", "The new year as a firework", true);
-	private final Random random = new Random();
 	/** Start of a try-out, in nanoseconds. */
 	private long preview;
-	private double wait;
 	private int struck = -1;
-	private boolean written, played;
+	private boolean played;
+	private FireShow show;
 	/** The scene runs in an own world: nobody in it can be hurt meanwhile. Read by the server thread. */
 	private static volatile boolean safe;
 
@@ -87,7 +85,8 @@ public final class Midnight extends Module {
 	public static void show() {
 		self.preview = System.nanoTime();
 		self.struck = -1;
-		self.written = self.played = false;
+		self.played = false;
+		self.show = null;
 	}
 
 	@Override
@@ -106,7 +105,7 @@ public final class Midnight extends Module {
 		if (dev.fgf.look.Crown.active()) return; // it has its own countdown and fireworks
 		if (t < -11 || t > (preview != 0 ? 45 : minutes.v * 60)) {
 			struck = -1;
-			written = false;
+			show = null;
 			return;
 		}
 		Fireworks.volume = volume.f() / 100;
@@ -119,26 +118,8 @@ public final class Midnight extends Module {
 			}
 			return;
 		}
-		if (year.v && !written && t < 30) {
-			written = true;
-			at(0, 1.4f, 34, Fireworks.YEAR, 0xFFFFD27A, 0xFFFFFFFF, Integer.toString(newYear()));
-			for (int i = -2; i <= 2; i++) if (i != 0) at(i * 0.34, 0.9f, 20, Fireworks.WILLOW, 0xFFFFC46A, 0xFFFFC46A, null);
-		}
-		// waves: dense at the start and at the end, single shells between them
-		double end = preview != 0 ? 45 : minutes.v * 60, wave = 0.55 + 0.45 * Math.sin(t * 0.35), rush = t < 12 || end - t < 15 ? 1.9 : 1;
-		wait -= 0.05 * amount.v / 100 * rush * (0.5 + wave);
-		if (wait <= 0 && end - t > 2) {
-			wait = 0.35 + random.nextDouble() * 0.5;
-			at((random.nextDouble() - 0.5) * (where.v == 1 ? Math.PI * 2 : 2.1), 1.1f + random.nextFloat() * 0.7f, 14 + random.nextFloat() * 14, random.nextInt(Fireworks.KINDS), 0, 0, null);
-		}
-	}
-
-	private void at(double turn, float rise, float wide, int kind, int c, int d, String text) {
-		var p = Minecraft.getInstance().player;
-		double yaw = Math.toRadians(p.getYRot()) + turn, dist = far.v * (text != null ? 1 : 0.85 + random.nextDouble() * 0.4), s = far.v / 110 * size.v / 100;
-		double x = p.getX() - Math.sin(yaw) * dist, z = p.getZ() + Math.cos(yaw) * dist, y = p.getY() + far.v * (text != null ? 0.42 : 0.28 + random.nextDouble() * 0.28);
-		if (c == 0) Fireworks.fire(x, y, z, rise, (float) (wide * s), random);
-		else Fireworks.fire(x, y, z, rise, (float) (wide * s), kind, c, d, text);
+		if (show == null) show = new FireShow(p, preview != 0 ? 45 : minutes.v * 60, far.f(), size.f() / 100, amount.f() / 100, where.v == 1, year.v ? newYear() : 0);
+		show.run(t, p);
 	}
 
 	/** Countdown on the HUD. */
@@ -163,8 +144,8 @@ public final class Midnight extends Module {
 		} else {
 			d.alpha = before * Math.min(1, (1 - in) * 4);
 			float size = 34 * (0.7f + 0.3f * pop);
-			d.center(SdfFont.WIDE, T.t("Happy New Year"), vw / 2, vh * 0.24f - size / 2, size, 0xFFFFE9BE);
-			d.center(SdfFont.BOLD, Integer.toString(m.newYear()), vw / 2, vh * 0.24f + 26, 18, 0xFFFFFFFF);
+			d.center(SdfFont.WIDE, T.t("Happy New Year"), vw / 2, vh * (m.year.v ? 0.13f : 0.24f) - size / 2, size, 0xFFFFE9BE);
+			if (!m.year.v) d.center(SdfFont.BOLD, Integer.toString(m.newYear()), vw / 2, vh * 0.24f + 26, 18, 0xFFFFFFFF); // else the fireworks write it
 		}
 		d.alpha = before;
 	}

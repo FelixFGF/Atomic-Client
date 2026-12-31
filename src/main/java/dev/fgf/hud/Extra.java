@@ -1,5 +1,6 @@
 package dev.fgf.hud;
 
+import dev.fgf.core.Config;
 import dev.fgf.core.Module.Cost;
 import dev.fgf.core.Module.Risk;
 import dev.fgf.core.Modules;
@@ -186,20 +187,40 @@ public final class Extra {
 
 	/** Way back to the place of the last own death. The server tells the player this place for the recovery compass. */
 	private static final class Death extends HudModule {
+		/** The death place that was reached already, kept over a restart. */
+		private static final String DONE = "death_done";
 		private String text = "";
 		private float turn;
 		private boolean here;
+		private int carried;
 
 		Death() {
-			super("hud_death", "Last death", Cost.NONE, Risk.INFO, false, 0.5f, 0.11f, "Arrow, distance and coordinates of the place where you died last.");
+			super("hud_death", "Last death", Cost.NONE, Risk.INFO, false, 0.5f, 0.11f, "Arrow, distance and coordinates of the place where you died last. Goes away when you are there or pick up an item there.");
 		}
 
 		@Override
 		public void tick() {
 			var p = mc().player;
 			text = "";
-			if (p == null || p.getLastDeathLocation().isEmpty()) return;
+			if (p == null) return;
+			if (p.isDeadOrDying()) { // a new death counts again, also on the same block
+				Config.global.remove(DONE);
+				return;
+			}
+			var inv = p.getInventory();
+			int before = carried;
+			carried = 0;
+			for (int i = 0; i < inv.getContainerSize(); i++) carried += inv.getItem(i).getCount();
+			if (p.getLastDeathLocation().isEmpty()) return;
 			var at = p.getLastDeathLocation().get();
+			String place = at.dimension().identifier() + " " + at.pos().toShortString();
+			if (Config.global.has(DONE) && Config.global.get(DONE).getAsString().equals(place)) return;
+			double far = at.dimension().equals(mc().level.dimension()) ? Math.sqrt(at.pos().distToCenterSqr(p.position())) : Double.MAX_VALUE;
+			if (far < 4 || far < 12 && carried > before && p.tickCount > 40 && mc().screen == null) { // items roll away from the place, so picking up counts from further off
+				Config.global.addProperty(DONE, place);
+				Config.save();
+				return;
+			}
 			here = at.dimension().equals(mc().level.dimension());
 			var b = at.pos();
 			double dx = b.getX() + 0.5 - p.getX(), dz = b.getZ() + 0.5 - p.getZ();

@@ -24,7 +24,7 @@ public final class Looks implements Page {
 	private int renaming = -1;
 
 	private static List<Wear.Part> parts() {
-		return List.of(Wear.hat, Wear.wings, Wear.cape, Wear.back, Wear.pet);
+		return List.of(Wear.hat, Wear.wings, Wear.cape, Wear.back, Wear.pet, Wear.outfit);
 	}
 
 	@Override
@@ -96,6 +96,7 @@ public final class Looks implements Page {
 		f.wings = on(Wear.wings, o) ? kind(Wear.wings, o) + 1 : 0;
 		f.cape = on(Wear.cape, o) ? kind(Wear.cape, o) + 1 : 0;
 		f.back = on(Wear.back, o) ? kind(Wear.back, o) + 1 : 0;
+		f.outfit = on(Wear.outfit, o) ? kind(Wear.outfit, o) + 1 : 0;
 		f.pet = 0;
 		return f;
 	}

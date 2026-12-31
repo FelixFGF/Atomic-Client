@@ -50,7 +50,13 @@ public final class HudEditor extends FgfScreen {
 		parts.addAll(Hud.parts());
 		parts.add(new PanelPart(Vanilla.playerList));
 		parts.add(new PanelPart(Vanilla.scoreboard));
-		for (Bars.Bar b : Bars.all) parts.add(new BarPart(b));
+		int[] kinds = {Places.LIFE, Places.FOOD, Places.ARMOR, Places.XP_BAR, Places.AIR};
+		for (Bars.Bar b : Bars.all) {
+			if (b.kind == 5 || b.on() && b.look.v != 4) parts.add(new BarPart(b)); // an own bar, or the totem
+			else parts.add(new PlacePart(Places.of(kinds[b.kind])));
+		}
+		boolean ownLevel = Bars.all.get(3).on() && Bars.all.get(3).look.v != 4;
+		for (int kind : new int[]{Places.MOUNT, Places.XP_NUMBER, Places.ITEM, Places.ACTION, Places.BOSS}) if (kind != Places.XP_NUMBER || !ownLevel) parts.add(new PlacePart(Places.of(kind)));
 		parts.add(new HotbarPart(false));
 		parts.add(new HotbarPart(true));
 	}
@@ -87,7 +93,7 @@ public final class HudEditor extends FgfScreen {
 
 	/** Players list, scoreboard, bars and hotbar are drawn by their own modules: no anchor, and only some can be sized. */
 	private static boolean resizable(HudModule m) {
-		return !(m instanceof BarPart || m instanceof HotbarPart);
+		return !(m instanceof BarPart);
 	}
 
 	private void select(HudModule m, boolean add) {
@@ -364,11 +370,7 @@ public final class HudEditor extends FgfScreen {
 
 	/** Place and size as they came, also for parts whose place their own module keeps. */
 	private static void reset(HudModule part) {
-		Module m = part.subject();
-		for (String id : List.of("x", "y", "scale", "anchor", "moveX", "moveY", "width", "height", "size", "offX", "offY")) {
-			Setting s = m.setting(id);
-			if (s != null) s.reset();
-		}
+		part.resetPlace();
 	}
 
 	private void hide(List<HudModule> list) {

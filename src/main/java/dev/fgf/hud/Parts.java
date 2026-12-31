@@ -32,6 +32,9 @@ import java.util.function.Supplier;
 /** The HUD parts. Texts are built once per tick, not per frame. */
 public final class Parts {
 	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+	/** Every piece that can be shown, and the part that shows only this one. */
+	private static final EquipmentSlot[] PIECES = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
+	private static final String[] PIECE_NAMES = {"helmet", "chestplate", "leggings", "boots", "main hand", "offhand"}, PIECE_IDS = {"hud_helmet", "hud_chestplate", "hud_leggings", "hud_boots", "hud_mainhand", "hud_offhand"};
 	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 
 	private Parts() {
@@ -275,16 +278,21 @@ public final class Parts {
 		private final Setting.Bool percent = bool("percent", "Show percent", true);
 		private final Setting.Choice style = choice("look", "Style", 0, "Numbers", "Bars", "Bars and numbers"), how = choice("tint", "Colour of the number", 0, "Only when low", "Follows the durability", "Always the same");
 		private final EquipmentSlot[] slots;
+		/** Only in the part for everything: which pieces it shows. */
+		private final Setting.Bool[] show;
 
 		Armor() {
-			super("hud_armor", "Armor durability", Risk.INFO, true, 0.996f, 0.62f, "Your own armor with what is left of it.");
-			slots = ARMOR;
+			super("hud_armor", "Armor durability", Risk.INFO, true, 0.996f, 0.95f, "Your own armor and hands with what is left of them. A piece that has its own part on the screen is left out here.");
+			slots = PIECES;
+			show = new Setting.Bool[PIECES.length];
+			for (int i = 0; i < PIECES.length; i++) show[i] = bool("show_" + PIECES[i].getName(), "Show: " + PIECE_NAMES[i], i < 4);
 		}
 
 		/** One piece on its own, to put wherever you like. */
-		Armor(String id, String name, float py, EquipmentSlot slot) {
-			super(id, name, Risk.INFO, false, 0.93f, py, "Only this piece of your armor, movable on its own.");
+		Armor(String id, String name, float px, float py, EquipmentSlot slot) {
+			super(id, name, Risk.INFO, false, px, py, "Only this one, movable on its own.");
 			slots = new EquipmentSlot[]{slot};
+			show = null;
 		}
 
 		@Override
@@ -292,7 +300,7 @@ public final class Parts {
 			clear();
 			look = style.v;
 			tint = how.v;
-			if (mc().player != null) for (EquipmentSlot s : slots) durability(mc().player.getItemBySlot(s), percent.v, color.v);
+			if (mc().player != null) for (int i = 0; i < slots.length; i++) if (show == null || show[i].v && !dev.fgf.core.Modules.get(PIECE_IDS[i]).on()) durability(mc().player.getItemBySlot(slots[i]), percent.v, color.v);
 		}
 	}
 
@@ -340,7 +348,7 @@ public final class Parts {
 		private final Setting.Bool percent = bool("percent", "Show percent", false);
 
 		Held() {
-			super("hud_held", "Held items", Risk.INFO, false, 0.996f, 0.80f, "Main hand and offhand with durability or count.");
+			super("hud_held", "Held items", Risk.INFO, false, 0.865f, 0.95f, "Main hand and offhand with durability or count.");
 		}
 
 		@Override
@@ -366,7 +374,7 @@ public final class Parts {
 				new Row(net.minecraft.world.effect.MobEffects.POISON, "Poison", "", "0:07", 140, false));
 
 		Effects() {
-			super("hud_effects", "Potion effects", Cost.LOW, Risk.INFO, true, 0.996f, 0.18f, "Your own effects with level and remaining time. Four styles, every part can be switched off.");
+			super("hud_effects", "Potion effects", Cost.LOW, Risk.INFO, true, 0.996f, 0.113f, "Your own effects with level and remaining time. Four styles, every part can be switched off.");
 		}
 
 		private static String roman(int n) {
@@ -473,13 +481,16 @@ public final class Parts {
 	}
 
 	private static final class Keys extends HudModule {
-		private final Setting.Bool mouse = bool("mouse", "Mouse buttons", true), space = bool("space", "Space bar", true);
-		private final Setting.Color on = color("pressed", "Pressed colour", 0xFF8876F2);
+		private final Setting.Bool mouse = bool("mouse", "Mouse buttons", true), space = bool("space", "Space bar", true), cps = bool("cps", "Clicks per second inside the mouse keys", true), ripple = bool("ripple", "Light ripple when pressed", true);
+		private final Setting.Color on = color("pressed", "Pressed colour", 0xFF00C8FF);
+		private final Setting.Choice look = choice("look", "Key style", 0, "Soft", "Flat", "Outline", "Keycap", "Text only");
 		private final Spring[] springs = new Spring[7];
+		private final long[] pressedAt = new long[7];
+		private final boolean[] was = new boolean[7];
 		private long last;
 
 		Keys() {
-			super("hud_keys", "Keystrokes", Cost.LOW, Risk.INFO, false, 0.004f, 0.75f, "Shows which movement and mouse keys you press.");
+			super("hud_keys", "Keystrokes", Cost.LOW, Risk.INFO, false, 0.996f, 0.80f, "Shows which movement and mouse keys you press.");
 			for (int i = 0; i < 7; i++) springs[i] = Spring.bouncy(0);
 			back.v = 0;
 		}
@@ -497,27 +508,58 @@ public final class Parts {
 			long now = System.nanoTime();
 			float dt = Math.min(0.1f, (now - last) / 1e9f);
 			last = now;
-			key(d, 0, o.keyUp, 24, 0, 22, 22, dt, null);
-			key(d, 1, o.keyLeft, 0, 24, 22, 22, dt, null);
-			key(d, 2, o.keyDown, 24, 24, 22, 22, dt, null);
-			key(d, 3, o.keyRight, 48, 24, 22, 22, dt, null);
+			key(d, 0, o.keyUp, 24, 0, 22, 22, dt, null, null);
+			key(d, 1, o.keyLeft, 0, 24, 22, 22, dt, null, null);
+			key(d, 2, o.keyDown, 24, 24, 22, 22, dt, null, null);
+			key(d, 3, o.keyRight, 48, 24, 22, 22, dt, null, null);
 			float y = 48;
 			if (mouse.v) {
-				key(d, 4, o.keyAttack, 0, y, 34, 22, dt, Clicks.left() + " CPS");
-				key(d, 5, o.keyUse, 36, y, 34, 22, dt, Clicks.right() + " CPS");
+				key(d, 4, o.keyAttack, 0, y, 34, 22, dt, "LMB", cps.v ? Clicks.left() + " CPS" : null);
+				key(d, 5, o.keyUse, 36, y, 34, 22, dt, "RMB", cps.v ? Clicks.right() + " CPS" : null);
 				y += 24;
 			}
-			if (space.v) key(d, 6, o.keyJump, 0, y, 70, 12, dt, "");
+			if (space.v) key(d, 6, o.keyJump, 0, y, 70, 12, dt, "", null);
 		}
 
-		private void key(Draw d, int i, KeyMapping k, float x, float y, float kw, float kh, float dt, String text) {
-			float t = springs[i].to(k.isDown() ? 1 : 0, dt), c = Math.clamp(t, 0, 1), in = 1.2f * t;
-			d.rect(x + in, y + in, kw - 2 * in, kh - 2 * in, 5, Theme.mix(Theme.glass(0x8C), on.v, c));
-			d.ring(x + in, y + in, kw - 2 * in, kh - 2 * in, 5, 0.7f, Theme.LINE);
+		private void key(Draw d, int i, KeyMapping k, float x, float y, float kw, float kh, float dt, String text, String small) {
+			boolean down = k.isDown();
+			long now = System.nanoTime();
+			if (down && !was[i]) pressedAt[i] = now;
+			was[i] = down;
+			float t = springs[i].to(down ? 1 : 0, dt), c = Math.clamp(t, 0, 1), sink = Math.clamp(t, 0, 1.15f);
+			// the key goes down by up to 1.6 px and gets a little smaller; the keycap style shows its edge shrinking
+			float in = 0.9f * sink, dy = 1.6f * sink, edge = look.v == 3 ? 2.2f * (1 - Math.min(1, sink)) : 0;
+			float rx = x + in, ry = y + in + dy - edge, rw = kw - 2 * in, rh = kh - 2 * in - dy + edge;
+			int fill = Theme.mix(Theme.glass(look.v == 1 ? 0xB0 : 0x8C), on.v, c);
+			switch (look.v) {
+				case 2 -> {
+					d.rect(rx, ry, rw, rh, 5, Theme.mix(Theme.glass(0x30), on.v, c * 0.8f));
+					d.ring(rx, ry, rw, rh, 5, 1.1f, Theme.mix(Theme.wash(0x70), on.v, c));
+				}
+				case 3 -> {
+					d.rect(x, y + 2.2f, kw, kh - 2.2f, 5, Theme.glass(0xE0)); // the base the cap sits on
+					d.rect(rx, ry, rw, rh - 0.5f, 4, Theme.mix(Theme.mix(Theme.glass(0xD0), 0xFFFFFFFF, 0.1f), on.v, c));
+					d.ring(rx, ry, rw, rh - 0.5f, 4, 0.7f, Theme.LINE);
+				}
+				case 4 -> d.rect(rx, ry, rw, rh, 5, Theme.alpha(on.v, 0.35f * c));
+				default -> {
+					d.rect(rx, ry, rw, rh, look.v == 1 ? 2 : 5, fill);
+					d.ring(rx, ry, rw, rh, look.v == 1 ? 2 : 5, 0.7f, Theme.LINE);
+				}
+			}
+			if (ripple.v && pressedAt[i] != 0) {
+				float age = (now - pressedAt[i]) / 320e6f;
+				if (age < 1) {
+					float g = 1 + 5 * age;
+					d.ring(x - g, y - g, kw + 2 * g, kh + 2 * g, 5 + g, 1.1f, Theme.alpha(on.v, 0.55f * (1 - age) * (1 - age)));
+				}
+			}
 			String s = text != null ? text : k.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
-			float size = text == null ? 10 : 7.5f;
-			if (!s.isEmpty()) d.center(SdfFont.BOLD, d.fit(SdfFont.BOLD, s, size, kw - 3), x + kw / 2, y + kh / 2 - size * 0.62f, size, color.v);
-			else d.rect(x + kw / 2 - 12, y + kh / 2 - 0.7f, 24, 1.4f, 0.7f, color.v);
+			float size = text == null ? 10 : small != null ? 7 : 7.5f;
+			float mid = ry + rh / 2;
+			if (!s.isEmpty()) d.center(SdfFont.BOLD, d.fit(SdfFont.BOLD, s, size, kw - 3), x + kw / 2, small != null ? ry + 3 : mid - size * 0.62f, size, color.v);
+			else d.rect(x + kw / 2 - 12, mid - 0.7f, 24, 1.4f, 0.7f, color.v);
+			if (small != null) d.center(SdfFont.TEXT, small, x + kw / 2, ry + rh - 9.5f, 6.5f, Theme.alpha(color.v, 0.75f));
 		}
 	}
 
@@ -614,13 +656,15 @@ public final class Parts {
 				() -> mc().getCurrentServer() == null ? null : mc().getCurrentServer().ip));
 		Modules.add(new Line("hud_clock", "Clock", "Clock", true, Risk.SAFE, 1, 0.075f, "Time of your computer.", () -> LocalTime.now().format(CLOCK)));
 		Modules.add(new Line("hud_day", "Day counter", "Day", true, Risk.INFO, 0.004f, 0.30f, "Days this world is old.", () -> Long.toString(dev.fgf.view.Extras.worldTime(mc().level) / 24000L)));
-		Modules.add(new Line("hud_cps", "CPS counter", "CPS", false, Risk.INFO, 0.004f, 0.70f, "Counts your own clicks of the last second. Never clicks for you.", () -> Clicks.left() + " | " + Clicks.right()));
+		Modules.add(new Line("hud_cps", "CPS counter", "CPS", false, Risk.INFO, 0.915f, 0.79f, "Counts your own clicks of the last second. Never clicks for you.", () -> Clicks.left() + " | " + Clicks.right()));
 		Modules.add(new Info());
 		Modules.add(new Armor());
-		Modules.add(new Armor("hud_helmet", "Helmet durability", 0.55f, EquipmentSlot.HEAD));
-		Modules.add(new Armor("hud_chestplate", "Chestplate durability", 0.60f, EquipmentSlot.CHEST));
-		Modules.add(new Armor("hud_leggings", "Leggings durability", 0.65f, EquipmentSlot.LEGS));
-		Modules.add(new Armor("hud_boots", "Boots durability", 0.70f, EquipmentSlot.FEET));
+		Modules.add(new Armor("hud_helmet", "Helmet durability", 0.93f, 0.83f, EquipmentSlot.HEAD));
+		Modules.add(new Armor("hud_chestplate", "Chestplate durability", 0.93f, 0.87f, EquipmentSlot.CHEST));
+		Modules.add(new Armor("hud_leggings", "Leggings durability", 0.93f, 0.91f, EquipmentSlot.LEGS));
+		Modules.add(new Armor("hud_boots", "Boots durability", 0.93f, 0.95f, EquipmentSlot.FEET));
+		Modules.add(new Armor("hud_mainhand", "Main hand durability", 0.865f, 0.91f, EquipmentSlot.MAINHAND));
+		Modules.add(new Armor("hud_offhand", "Offhand durability", 0.865f, 0.95f, EquipmentSlot.OFFHAND));
 		Modules.add(new Alarm());
 		Modules.add(new Held());
 		Modules.add(new Effects());

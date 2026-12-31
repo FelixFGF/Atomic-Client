@@ -49,7 +49,9 @@ public final class FinalePass {
 
 	/** Must be registered before Air, so the glow is not darkened. */
 	public static void init() {
-		WorldRenderEvents.END_MAIN.register(ctx -> draw(0));
+		WorldRenderEvents.END_MAIN.register(ctx -> {
+			if (!dev.fgf.cars.Mirror.drawing()) draw(0);
+		});
 	}
 
 	public static int compile() {

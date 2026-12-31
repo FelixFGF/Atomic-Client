@@ -22,7 +22,8 @@ final class Ground {
 	private static final Map<Block, Integer> KINDS = new IdentityHashMap<>();
 	private static DynamicTexture texture;
 	private static ClientLevel level;
-	private static int row;
+	private static int row, left;
+	private static long done = -1;
 
 	private Ground() {
 	}
@@ -43,12 +44,28 @@ final class Ground {
 	static void tick() {
 		var mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return;
+		if (texture != null && level == mc.level && done == mc.level.getGameTime()) return; // more than one effect asks for it
+		done = mc.level.getGameTime();
 		if (texture == null) texture = new DynamicTexture("fgf ground", SIZE, SIZE, true);
-		int rows = ROWS;
 		if (level != mc.level) {
 			level = mc.level;
-			rows = SIZE;
+			left = SIZE;
+			scan(SIZE);
+			return;
 		}
+		scan(left); // at a low frame rate some rows are still waiting
+		left = ROWS;
+	}
+
+	/** One row in every frame: all rows of a tick in one frame were a small stop, 20 times a second. */
+	static void frame() {
+		if (left > 0 && level == Minecraft.getInstance().level) scan(1);
+	}
+
+	private static void scan(int rows) {
+		var mc = Minecraft.getInstance();
+		if (rows == 0 || mc.player == null) return;
+		left -= rows;
 		var px = texture.getPixels();
 		var at = new BlockPos.MutableBlockPos();
 		int cx = mc.player.getBlockX(), cy = mc.player.getBlockY(), cz = mc.player.getBlockZ();
@@ -71,10 +88,12 @@ final class Ground {
 				// blue: rain falls on this column. A desert stays dry while it rains next door.
 				at.set(x, kind == 0 ? cy : (cy + (byte) (height - cy)), z);
 				int rains = level.getBiome(at).value().getPrecipitationAt(at, level.getSeaLevel()) == net.minecraft.world.level.biome.Biome.Precipitation.RAIN ? 255 : 0;
-				px.setPixel(Math.floorMod(x, SIZE), Math.floorMod(z, SIZE), 0xFF000000 | kind * 40 << 16 | height << 8 | rains);
+				// alpha: how much of the sky is seen from there, a floor under a roof mirrors no stars
+				int open = kind == 0 ? 15 : level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at.above());
+				px.setPixel(Math.floorMod(x, SIZE), Math.floorMod(z, SIZE), open * 17 << 24 | kind * 40 << 16 | height << 8 | rains);
 			}
 		}
-		texture.upload();
+		if (left == 0) texture.upload();
 	}
 
 	static GpuTextureView view() {

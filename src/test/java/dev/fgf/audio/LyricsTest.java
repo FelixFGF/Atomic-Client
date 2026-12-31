@@ -34,4 +34,33 @@ class LyricsTest {
 		assertEquals("right", Lyrics.pick(json, 180));
 		assertNull(Lyrics.pick("{\"duration\":90,\"syncedLyrics\":\"x\"}", 180));
 	}
+
+	/** A pop song with a voice that sings the words of a line later than guessed: words never come before their time and follow the voice. */
+	@Test
+	void wordsWaitForTheVoice() {
+		Lyrics l = Lyrics.parse("[00:02.00]banana banana banana banana\n[00:08.00]end\n");
+		var line = l.lines().getFirst();
+		double[] starts = line.words().stream().mapToDouble(Lyrics.Word::start).toArray();
+		// each word is really sung 0.25 s after the guess
+		BeatTracker t = new BeatTracker();
+		int shown = 0;
+		for (int i = 0; i < 6 * BeatTracker.RATE; i++) {
+			double now = (double) i / BeatTracker.RATE;
+			boolean sings = false;
+			for (double s0 : starts) sings |= now >= s0 + 0.25 && now < s0 + 0.45;
+			double v = 0.02 * Math.sin(2 * Math.PI * 90 * now);
+			if (sings) v += 0.3 * Math.sin(2 * Math.PI * 440 * now) + 0.2 * Math.sin(2 * Math.PI * 880 * now) + 0.1 * Math.sin(2 * Math.PI * 1760 * now);
+			if (!t.add((float) v)) continue;
+			int n = l.sung(line, now, now < starts[0] + 0.25 || t.voice, shown);
+			for (; shown < n; shown++) {
+				double late = now - (starts[shown] + 0.25);
+				assertTrue(now >= starts[shown], "early");
+				assertTrue(shown == 0 || late > -0.01 && late < 0.2, "word " + shown + " " + late);
+			}
+		}
+		assertEquals(4, shown);
+		assertEquals(4, Lyrics.syllables("Atomicbeat"));
+		assertEquals(1, Lyrics.syllables("love"));
+		assertEquals(3, Lyrics.syllables("ありが"));
+	}
 }

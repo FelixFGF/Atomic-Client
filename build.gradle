@@ -23,6 +23,7 @@ processResources {
 	inputs.property "version", project.version
 	exclude "**/finale/voice_deep*", "**/finale/voice_soft*", "**/finale/voice_george*", "**/finale/mouth.txt" // earlier takes, not used
 	filesMatching("fabric.mod.json") { expand "version": project.version }
+	from("relay/cloud/site/catalog.json") { into "assets/atomic-client" } // the rewards of the Journey, for players the relay did not answer yet
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -67,7 +68,7 @@ tasks.matching { it.name == 'runGametest' }.configureEach {
 	timeout = java.time.Duration.ofMinutes(6)
 	doFirst {
 		dir.mkdirs()
-		new File(dir, 'options.txt').text = "soundCategory_master:0.0\npauseOnLostFocus:false\ntutorialStep:none\nonboardAccessibility:false\nguiScale:2\n" +
+		new File(dir, 'options.txt').text = "soundCategory_master:0.0\npauseOnLostFocus:false\ntutorialStep:none\nonboardAccessibility:false\nguiScale:${System.getenv('GT_SCALE') ?: 2}\n" +
 				(project.findProperty('lang') ? "lang:${project.findProperty('lang')}\n" : '')
 	}
 }

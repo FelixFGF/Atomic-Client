@@ -17,7 +17,10 @@ public final class Arrows extends Module {
 	private final Setting.Choice model = choice("model", "Model", 0, "Atom", "Crystal", "Rocket", "Lightning bolt", "Flying sword", "Candy cane");
 	private final Setting.Num size = num("size", "Size", 100, 50, 300, 10, "%"), spin = num("spin", "Spins", 360, -1440, 1440, 60, "\u00b0/s");
 	/** What the shooter of a render state wears, as {model, size %, turns}; the states are reused, so it is set anew for every frame. */
-	private final java.util.Map<ArrowRenderState, int[]> looks = new java.util.WeakHashMap<>();
+	private final java.util.Map<ArrowRenderState, Shot> looks = new java.util.WeakHashMap<>();
+
+	private record Shot(int[] look, boolean pixel) {
+	}
 
 	private Arrows() {
 		super("arrow_models", "Arrow models", Category.COSMETICS, Cost.LOW, Risk.SAFE, false,
@@ -46,20 +49,25 @@ public final class Arrows extends Module {
 
 	public void seen(ArrowRenderState state, net.minecraft.world.entity.Entity owner) {
 		int[] look = null;
+		boolean pixel = Emotes.pixel();
 		if (owner != null && owner == Minecraft.getInstance().player) {
 			if (on()) look = new int[]{model.v, size.i(), spin.i()};
 		} else if (owner != null) {
 			Outfit o = Wear.of(owner);
-			if (o != null) look = o.arrow;
+			if (o != null) {
+				look = o.arrow;
+				pixel = Emotes.pixel(o.pixel);
+			}
 		}
 		if (look == null) looks.remove(state);
-		else looks.put(state, look);
+		else looks.put(state, new Shot(look, pixel));
 	}
 
 	/** True if the model was drawn and the plain arrow is left out. */
 	public boolean draw(ArrowRenderState s, PoseStack pose, SubmitNodeCollector out) {
-		int[] look = looks.get(s);
-		if (look == null) return false;
+		Shot shot = looks.get(s);
+		if (shot == null) return false;
+		int[] look = shot.look;
 		pose.pushPose();
 		// the same turns as the game's arrow, which then points along +x; the models point along -z
 		pose.mulPose(Axis.YP.rotationDegrees(s.yRot - 90));
@@ -68,7 +76,7 @@ public final class Arrows extends Module {
 		float k = look[1] / 100f;
 		pose.scale(k, k, k);
 		float turn = (System.currentTimeMillis() % 3_600_000L) / 1000f * look[2];
-		Model3d.get(FILES[look[0]]).submit(pose, out, s.lightCoords, 0, (part, p) -> {
+		Model3d.get(FILES[look[0]], shot.pixel).submit(pose, out, s.lightCoords, 0, (part, p) -> {
 			if (part.equals("spin")) p.mulPose(Axis.ZP.rotationDegrees(turn));
 		});
 		pose.popPose();

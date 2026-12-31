@@ -70,19 +70,26 @@ public final class Catalog {
 		t.start();
 	}
 
-	/** The rewards of the Atomic Journey: {"pass":{"rewards":[{"tier":5,"track":"free","type":"cape","name":"Nebula"}]}}. */
-	private static void rewards(JsonObject root) {
+	/** The rewards of the Atomic Journey: {"journey":{"rewards":[{"tier":5,"track":"free","type":"cape","name":"Nebula"}]}}. "pass" is the shorter list for clients up to 0.2.0. */
+	static List<dev.fgf.social.Progress.Reward> rewards(JsonObject root, String key) {
 		var out = new ArrayList<dev.fgf.social.Progress.Reward>();
-		if (root.get("pass") instanceof JsonObject pass && pass.get("rewards") instanceof JsonArray list) for (var e : list) {
-			if (out.size() >= 200 || !(e instanceof JsonObject o)) continue;
+		if (root != null && root.get(key) instanceof JsonObject pass && pass.get("rewards") instanceof JsonArray list) for (var e : list) {
+			if (out.size() >= 500 || !(e instanceof JsonObject o)) continue;
 			try {
 				String type = o.get("type").getAsString(), name = o.get("name").getAsString();
-				if (NAME.matcher(name).matches() && type.matches("[a-z]{3,10}")) out.add(new dev.fgf.social.Progress.Reward(Math.clamp(o.get("tier").getAsInt(), 1, 50), o.has("track") && o.get("track").getAsString().equals("premium"), type, name));
+				if (NAME.matcher(name).matches() && type.matches("[a-z]{3,10}")) out.add(new dev.fgf.social.Progress.Reward(Math.clamp(o.get("tier").getAsInt(), 1, dev.fgf.social.Progress.TIERS), o.has("track") && o.get("track").getAsString().equals("premium"), type, name));
 			} catch (RuntimeException bad) {
 				// skipped
 			}
 		}
-		dev.fgf.social.Progress.setRewards(out);
+		return out;
+	}
+
+	/** The list that came with this version. It counts until the relay site has one of its own, so nothing is open just because the relay did not answer. */
+	static JsonObject bundled() throws IOException {
+		try (var in = Catalog.class.getResourceAsStream("/assets/atomic-client/catalog.json")) {
+			return in == null ? new JsonObject() : JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+		}
 	}
 
 	public static Cape cape(String name) {
@@ -102,18 +109,23 @@ public final class Catalog {
 		Path file = dir().resolve("catalog.json");
 		Files.createDirectories(dir().resolve("capes"));
 		var http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(8)).build();
-		String text = Files.isRegularFile(file) ? Files.readString(file) : null;
+		boolean here = Files.isRegularFile(file);
+		String text = here ? Files.readString(file) : null;
 		if (network) {
 			var r = http.send(HttpRequest.newBuilder(URI.create(BASE + "catalog.json")).timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
 			if (r.statusCode() == 200 && r.body().length() < 200_000) {
+				JsonParser.parseString(r.body()).getAsJsonObject(); // only a readable list may replace the stored one
 				text = r.body();
 				Files.writeString(file, text);
 			}
 		}
-		if (text == null) return;
-		JsonObject root = JsonParser.parseString(text).getAsJsonObject();
-		rewards(root);
-		JsonArray list = root.getAsJsonArray("capes");
+		JsonObject root = text == null ? null : JsonParser.parseString(text).getAsJsonObject();
+		var journey = rewards(root, "journey");
+		var rewards = journey.isEmpty() ? rewards(bundled(), "journey") : journey;
+		var before = here ? rewards(root, "pass") : rewards; // what was locked until now; on a new install nothing was open
+		Minecraft.getInstance().execute(() -> dev.fgf.social.Progress.start(rewards, before));
+		if (root == null) return;
+		JsonArray list = root.has("capes") ? root.getAsJsonArray("capes") : new JsonArray();
 		List<Cape> capes = new ArrayList<>();
 		for (var e : list) {
 			if (capes.size() >= 200 || !(e instanceof JsonObject o)) continue;
@@ -150,6 +162,11 @@ public final class Catalog {
 			NativeImage ready = img;
 			Minecraft.getInstance().execute(() -> {
 				Identifier id = FgfClient.id("catalog/cape_" + c.id() + "_" + c.version());
+				if (id.equals(TEXTURES.get(c.name()))) { // the same picture is there already, the list is read again every few minutes
+					ready.close();
+					BY_NAME.put(c.name(), c);
+					return;
+				}
 				Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> FgfClient.ID + " cape " + c.id(), ready));
 				TEXTURES.put(c.name(), id);
 				BY_NAME.put(c.name(), c);

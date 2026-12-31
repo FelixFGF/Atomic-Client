@@ -158,7 +158,6 @@ public final class Pages {
 		private final StringBuilder name = new StringBuilder(), code = new StringBuilder();
 		private String ask = "", hint = "", renaming = "";
 		private final StringBuilder renamed = new StringBuilder();
-		private JsonObject before;
 
 		@Override
 		public String title() {
@@ -188,13 +187,12 @@ public final class Pages {
 			u.text(SdfFont.BOLD, T.t("Preset"), x, y, 11, Theme.TEXT);
 			u.text(SdfFont.TEXT, u.fit(SdfFont.TEXT, T.t(hint), 8.8f, w - 90), x + 62, y + 2, 8.8f, Theme.MUTED);
 			float cw = (w - 6 - 3 * 8) / 4;
-			String over = "One click switches all modules to this style. Your sizes and colours stay.";
-			for (int i = 0; i < 4; i++) {
+			String over = "One click switches all modules to this style. Undo brings everything back.";
+			for (int i = 0; i < 4; i++) { // 4 = own, nothing to switch
 				var p = Presets.ALL[i];
 				float cx = x + i * (cw + 8);
 				if (u.over(cx, y + 18, cw, 30)) over = p.desc();
 				if (u.button(Ui.id("preset-now", i), T.t(p.name()), p.icon(), cx, y + 18, cw, 30, Presets.current() == i)) {
-					before = Config.snapshot();
 					Presets.undo();
 					Presets.apply(i);
 					Config.save();
@@ -202,11 +200,10 @@ public final class Pages {
 				}
 			}
 			hint = over;
-			if (before != null && u.button("preset-back", T.t("Undo"), x + w - 76, y - 5, 70, 19, false)) {
-				Config.apply(before);
-				Presets.undo();
+			u.center(SdfFont.BOLD, T.t("Recommended"), x + Presets.PRETTY * (cw + 8) + cw / 2, y + 51, 8, Theme.accent);
+			if (Presets.canBack() && u.button("preset-back", T.t("Undo"), x + w - 76, y - 5, 70, 19, false)) {
+				Presets.back();
 				Config.save();
-				before = null;
 			}
 			y += 64;
 			u.text(SdfFont.BOLD, T.t("Profiles"), x, y, 11, Theme.TEXT);
@@ -414,6 +411,7 @@ public final class Pages {
 				u.text(SdfFont.TEXT, T.t(n[i][1]), x + i * 130, y + 27, 9, Theme.FAINT);
 			}
 			if (u.button("perf-fast", T.t("Fastest game options"), x + w - 170, y, 164, 24, true)) Fastest.begin();
+			if (u.button("perf-menu", T.t("Menu and closing"), x + w - 340, y, 164, 24, false)) dev.fgf.ui.OverlayScreen.show(dev.fgf.menu.Scenes.module);
 			if (Presets.changed() > 0 && u.button("perf-undo", T.t("Undo"), x + w - 170, y + 28, 164, 22, false)) Presets.undo();
 			float gy = y + 56, gh = 74;
 			u.rect(x, gy, w - 6, gh, Theme.R, Theme.wash(0x12));

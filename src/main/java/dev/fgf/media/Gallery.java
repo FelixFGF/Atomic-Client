@@ -56,7 +56,7 @@ public final class Gallery implements Page {
 	private float dragX, dragY;
 	private boolean dragging;
 	private static final String[] TOOLS = {"crop", "pen", "marker", "line", "arrow", "frame", "text"}, TOOL_NAMES = {"Crop", "Pen", "Marker", "Line", "Arrow", "Box", "Text box"};
-	private static final int[] INK = {0xFFFFFFFF, 0xFF101218, 0xFFFF4D5A, 0xFFFFB02E, 0xFFFFE94A, 0xFF48D17A, 0xFF4AA8FF, 0xFFB07CFF};
+	private static final int[] INK = {0xFFFFFFFF, 0xFF101218, 0xFFFF4D5A, 0xFFFFB02E, 0xFFFFE94A, 0xFF48D17A, 0xFF4AA8FF, 0xFF4FD8C8};
 	private static int tool;
 	private int ink = 2;
 	private static Gallery last;

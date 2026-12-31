@@ -15,27 +15,34 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Your outfit. Others see it only through the relay, and only with their own Atomic Client. */
 public final class Wear {
-	public static final String[] HATS = {"None", "Santa hat", "Elf hat", "Antlers", "Candle wreath", "Crown", "Top hat", "Straw hat", "Halo", "Horns", "Headphones", "Supporter spark", "VIP crown", "Nucleus orbit", "Idea bulb", "Beanie", "Atomic cap", "Star hat", "Flower wreath", "Space helmet", "Cat ears", "Cook hat"};
-	static final String[] HAT_FILES = {"", "hat_santa", "hat_elf", "hat_antlers", "hat_candles", "hat_crown", "hat_top", "hat_straw", "hat_halo", "hat_horns", "hat_phones", "hat_spark", "hat_vip", "hat_orbit", "hat_idea", "hat_beanie", "hat_cap", "hat_wizard", "hat_flowers", "hat_helmet", "hat_catears", "hat_chef"};
+	public static final String[] HATS = {"None", "Santa hat", "Elf hat", "Antlers", "Candle wreath", "Crown", "Top hat", "Straw hat", "Halo", "Horns", "Headphones", "Supporter spark", "VIP crown", "Nucleus orbit", "Idea bulb", "Beanie", "Atomic cap", "Star hat", "Flower wreath", "Space helmet", "Cat ears", "Cook hat", "Quantum Helmet", "Plasma Visor", "Cyber Mask", "Holographic Crown", "Void Halo", "Energy Horns"};
+	public static final String[] HAT_FILES = {"", "hat_santa", "hat_elf", "hat_antlers", "hat_candles", "hat_crown", "hat_top", "hat_straw", "hat_halo", "hat_horns", "hat_phones", "hat_spark", "hat_vip", "hat_orbit", "hat_idea", "hat_beanie", "hat_cap", "hat_wizard", "hat_flowers", "hat_helmet", "hat_catears", "hat_chef", "hat_quantum", "hat_plasma", "hat_cyber", "hat_holo", "hat_voidhalo", "hat_energyhorns"};
+	/** No longer offered. The models are still there, who wears one wears nothing. */
+	public static final java.util.Set<String> GONE = java.util.Set.of("Party Hat 2027", "Sparkler Tiara", "Glasses 2027", "Top Hat Midnight", "Champagne Barrel");
 	public static final String[] WINGS = {"None", "Feather wings", "Dragon wings", "Ice wings", "Butterfly wings", "Blade wings"};
 	static final String[] WING_FILES = {"", "wings_angel", "wings_dragon", "wings_ice", "wings_butterfly", "wings_mech"};
-	public static final String[] BACKS = {"None", "Present", "Guitar", "Skateboard", "Jetpack", "Backpack"};
-	static final String[] BACK_FILES = {"", "back_gift", "guitar", "skateboard", "back_jetpack", "back_pack"};
-	public static final String[] PETS = {"None", "Snowman", "Penguin", "Robot", "Fox", "Turtle", "Scout drone"};
-	static final String[] PET_FILES = {"", "pet_snowman", "pet_penguin", "pet_robot", "pet_fox", "pet_turtle", "pet_drone"};
-	public static volatile String[] CAPES = {"None", "Atomic", "Santa", "Snowfall", "Night sky", "Developer", "Supporter", "VIP", "Nucleus", "Co-Creator", "Creator"};
+	public static final String[] BACKS = {"None", "Present", "Guitar", "Skateboard", "Jetpack", "Backpack", "Mechanical Wings", "Energy Backpack", "Reactor Backpack", "Firework Backpack", "Portal Ring", "Shoulder Reactor", "Mini Satellite", "Crystal Shards", "Jet Pack"};
+	public static final String[] BACK_FILES = {"", "back_gift", "guitar", "skateboard", "back_jetpack", "back_pack", "back_wings_mech", "back_energy", "back_reactor", "back_firework", "back_portal", "back_shoulder", "back_satellite", "back_shards", "back_jetpack2"};
+	/** From this index on, backs are big: they replace wings and cape instead of sharing the place. */
+	static final int BULKY = 6;
+	public static final String[] PETS = {"None", "Snowman", "Penguin", "Robot", "Fox", "Turtle", "Scout drone", "Mini Drone", "Orbiting Energy Cores", "Quantum Ring", "Floating Eye Robot", "Tiny Dragon", "Paper Lantern", "Ghost", "Baby Slime", "Clockwork Owl", "Snow Fox"};
+	public static final String[] PET_FILES = {"", "pet_snowman", "pet_penguin", "pet_robot", "pet_fox", "pet_turtle", "pet_drone", "pet_minidrone", "pet_cores", "pet_qring", "pet_eyebot", "pet_dragon", "pet_lantern", "pet_ghost", "pet_slime", "pet_owl", "pet_snowfox"};
+	/** Full outfits: body, arms and legs follow the limbs of the player. */
+	public static final String[] OUTFITS = {"None", "Atomic Core", "Plasma", "Quantum", "Dark Matter", "Cybernetic", "Void Walker", "Reactor", "Celestial", "Singularity", "Neon Overdrive", "Frozen Reactor", "Infernal", "Chrono", "Crystal Overlord", "Shadow Protocol", "Headless"};
+	public static final String[] OUTFIT_FILES = {"", "outfit_atomic", "outfit_plasma", "outfit_quantum", "outfit_darkmatter", "outfit_cyber", "outfit_voidwalker", "outfit_reactor", "outfit_celestial", "outfit_singularity", "outfit_neon", "outfit_frozen", "outfit_infernal", "outfit_chrono", "outfit_crystal", "outfit_shadow", ""};
+	public static volatile String[] CAPES = {"None", "Atomic", "Santa", "Snowfall", "Night sky", "Developer", "Supporter", "VIP", "Nucleus", "Co-Creator", "Media", "Closed Beta", "Owner", "Public Beta"};
 	/** The animated one. */
 	public static final int DEV_CAPE = 5;
-	static final int SNOWMAN = 1, ROBOT = 3;
-	static final String[] CAPE_FILES = {"", "atomic", "santa", "snowfall", "night", "developer", "supporter", "vip", "nucleus", "cocreator", "creator"};
+	static final String[] CAPE_FILES = {"", "atomic", "santa", "snowfall", "night", "developer", "supporter", "vip", "nucleus", "cocreator", "media", "beta", "owner", "public"};
+	/** The sheet of light that moves over a cape, null = a still one. */
+	static String glow(int cape) {
+		return cape == DEV_CAPE ? "developer" : cape >= 10 && cape < CAPE_FILES.length ? CAPE_FILES[cape] : null;
+	}
+	/** The cape of the beta testers: only for them, never by rank, level or the Journey. The relay checks it as well. */
+	public static final String BETA = "Closed Beta", PUBLIC_BETA = "Public Beta";
 
 	/** Things that belong to a rank. The relay takes them off everybody else, so changing this list changes only the own screen. */
-	private static final Map<String, Integer> NEEDS = Map.of("Creator", 5, "Developer", 9, "Co-Creator", 4, "Idea bulb", 4, "Nucleus", 3, "Nucleus orbit", 3, "VIP", 2, "VIP crown", 2, "Supporter", 1, "Supporter spark", 1);
-
-	/** Hovers beside the player instead of walking. */
-	static boolean flies(int pet) {
-		return pet == ROBOT || PET_FILES[pet].equals("pet_drone");
-	}
+	private static final Map<String, Integer> NEEDS = Map.ofEntries(Map.entry("Media", 5), Map.entry("Owner", 9), Map.entry("Developer", 9), Map.entry("Co-Creator", 4), Map.entry("Idea bulb", 4), Map.entry("Nucleus", 3), Map.entry("Nucleus orbit", 3), Map.entry("VIP", 2), Map.entry("VIP crown", 2), Map.entry("Supporter", 1), Map.entry("Supporter spark", 1));
 
 	/** Capes from the catalog join the list, at the end. Capes never leave it, so indices stay valid. */
 	static void addCapes(List<String> names) {
@@ -58,6 +65,8 @@ public final class Wear {
 	}
 
 	public static boolean allowed(String thing) {
+		// the relay knows one beta right so far: it opens both beta capes
+		if (thing.equals(BETA) || thing.equals(PUBLIC_BETA)) return dev.fgf.social.Progress.self().beta();
 		if (!dev.fgf.social.Progress.unlocked(thing)) return false; // a reward of the pass whose tier is not reached
 		var remote = Catalog.cape(thing);
 		if (remote != null) return remote.allowed();
@@ -65,10 +74,24 @@ public final class Wear {
 		return need == 0 || dev.fgf.social.Badge.rank(Minecraft.getInstance().getUser().getProfileId()) >= need;
 	}
 
+	/** Is it worn right now, or on the emote wheel? */
+	public static boolean uses(String type, String name) {
+		return switch (type) {
+			case "hat" -> HATS[hat.worn()].equals(name);
+			case "wings" -> WINGS[wings.worn()].equals(name);
+			case "cape" -> CAPES[cape.worn()].equals(name);
+			case "back" -> BACKS[back.worn()].equals(name);
+			case "pet" -> PETS[pet.worn()].equals(name);
+			case "outfit" -> OUTFITS[outfit.worn()].equals(name);
+			case "emote" -> Emotes.ALL.stream().anyMatch(e -> e.name.equals(name) && Emotes.starred(e));
+			default -> false;
+		};
+	}
+
 	/** Outfits of other players, filled by the relay. */
 	public static final Map<UUID, Outfit> OTHERS = new ConcurrentHashMap<>();
 	public static final Outfit own = new Outfit();
-	public static Part hat, wings, back, pet, cape;
+	public static Part hat, wings, back, pet, cape, outfit;
 	public static Armor armor;
 	/** Entity ids of the local test puppet, it wears what you wear. */
 	public static int puppet = Integer.MIN_VALUE;
@@ -83,9 +106,11 @@ public final class Wear {
 		/** Only the cape has these. */
 		public Setting.Num length, width, wind;
 		public Setting.Color tint;
-		public Setting.Bool glow, hideOthers, hideMojang;
+		public Setting.Bool glow, hideOthers, hideMojang, hideArmor;
 		/** Only the wings have this one. */
 		public final Setting.Bool elytra;
+		/** Only the pet has this one. */
+		public Setting.Bool firstPerson;
 
 		Part(String id, String name, boolean on, int def, String[] options, boolean sized, String desc) {
 			super(id, name, Category.COSMETICS, Cost.LOW, Risk.SAFE, on, desc);
@@ -93,6 +118,8 @@ public final class Wear {
 			kind = choice("kind", "Style", def, java.util.Arrays.copyOfRange(options, 1, options.length));
 			size = sized ? num("size", "Size", 1, 0.5, 1.8, 0.05, "x") : null;
 			elytra = id.equals("wings") ? bool("elytra", "Replace the elytra", true) : null;
+			if (id.equals("pet")) firstPerson = bool("first_person", "Show in first person", true);
+			if (id.equals("outfit")) hideArmor = bool("hide_armor", "Hide armor under the outfit", true);
 			if (id.equals("cape")) {
 				length = num("length", "Length", 1, 0.6, 1.3, 0.05, "x");
 				width = num("width", "Width", 1, 0.6, 1.3, 0.05, "x");
@@ -128,10 +155,12 @@ public final class Wear {
 		wings = Modules.add(new Part("wings", "Wings", true, 1, WINGS, true, "Wings that flap, glide while you fall and spread while you run."));
 		cape = Modules.add(new Part("cape", "Cape", false, 0, CAPES, false, "Own capes with soft cloth movement. Replaces the Mojang cape on your screen."));
 		back = Modules.add(new Part("back", "On the back", false, 0, BACKS, false, "Carry something on your back."));
-		pet = Modules.add(new Part("pet", "Pet", false, 0, PETS, true, "A small friend at your side. The robot and the drone fly, the others walk."));
+		pet = Modules.add(new Part("pet", "Pet", false, 0, PETS, true, "A small friend that lives around you: it strolls, plays, washes itself, sleeps, swims and plays with the pets of other Atomic players. Only a picture, nothing is sent to the server."));
+		outfit = Modules.add(new Part("outfit", "Outfit", false, 0, OUTFITS, false, "A full set for body, arms and legs. It moves with you and fits over or instead of armor."));
 		armor = Modules.add(new Armor());
 		Modules.add(new OwnModel());
 		Modules.add(new Stance());
+		Pets.register();
 	}
 
 	/** Once per tick: takes over the switches. */
@@ -142,23 +171,12 @@ public final class Wear {
 		own.back = allowed(BACKS[back.worn()]) ? back.worn() : 0;
 		own.pet = allowed(PETS[pet.worn()]) ? pet.worn() : 0;
 		own.cape = allowed(CAPES[cape.worn()]) ? cape.worn() : 0;
+		own.outfit = allowed(OUTFITS[outfit.worn()]) ? outfit.worn() : 0;
 		own.hatSize = hat.scale();
 		own.wingSize = wings.scale();
 		own.paint = Emotes.module.paint();
 		own.orbit = Emotes.module.orbit();
-		walkPets();
-	}
-
-	/** Pets walk once per tick, only near you. */
-	private static void walkPets() {
-		var mc = Minecraft.getInstance();
-		if (mc.level == null || mc.isPaused()) return;
-		for (var p : mc.level.players()) {
-			Outfit o = of(p);
-			if (o == null) continue;
-			if (o.pet == 0 || p.distanceToSqr(mc.player) > 64 * 64) o.motion.placed = false;
-			else o.motion.follow(p, p.yBodyRot, flies(o.pet));
-		}
+		Pets.tick();
 	}
 
 	public static Outfit of(Entity e) {

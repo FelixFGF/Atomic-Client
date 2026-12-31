@@ -26,7 +26,7 @@ import java.util.OptionalInt;
 
 /** Soft light on block edges. One full-screen pass that only reads the depth of the finished world. */
 public final class Edges extends Module {
-	private static final int SIZE = new Std140SizeCalculator().putMat4f().putVec4().putVec4().putVec4().get();
+	private static final int SIZE = new Std140SizeCalculator().putMat4f().putVec4().putVec4().putVec4().putVec4().putVec4().putVec4().putVec4().get();
 	private static final RenderPipeline PIPE = RenderPipeline.builder().withLocation(FgfClient.id("pipeline/edges"))
 			.withVertexShader(Identifier.withDefaultNamespace("core/screenquad")).withFragmentShader(FgfClient.id("core/edges")).withUniform("FgfEdges", UniformType.UNIFORM_BUFFER)
 			.withSampler("Depth").withBlend(BlendFunction.TRANSLUCENT).withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
@@ -40,7 +40,7 @@ public final class Edges extends Module {
 
 	public Edges() {
 		super("block_edges", "Block edges", Category.SKY, Cost.LOW, Risk.SAFE, true, "A light shine on the edges of blocks makes the world livelier. Only on blocks you can already see. Off while a shader pack is active.");
-		WorldRenderEvents.END_MAIN.register(ctx -> dev.fgf.core.Safe.run("block edges", this::draw));
+		WorldRenderEvents.END_MAIN.register(ctx -> dev.fgf.core.Safe.run("block edges", dev.fgf.cars.Mirror.drawing() ? () -> {} : this::draw));
 	}
 
 	public static int compile() {
@@ -58,10 +58,11 @@ public final class Edges extends Module {
 		var cam = mc.gameRenderer.getMainCamera().position();
 		int c = color.v;
 		try (MemoryStack stack = MemoryStack.stackPush()) {
+			var car = dev.fgf.cars.Cars.places(4);
 			device.createCommandEncoder().writeToBuffer(ubo.slice(), Std140Builder.onStack(stack, SIZE).putMat4f(world)
 					.putVec4((float) (cam.x - Math.floor(cam.x)), (float) (cam.y - Math.floor(cam.y)), (float) (cam.z - Math.floor(cam.z)), range.f())
 					.putVec4(strength.f() / 100, width.f() * Math.max(1, target.height / 1080f), all.v ? 1 : 0, inner.f() / 100)
-					.putVec4((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 1).get());
+					.putVec4((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 1).putVec4(car[0]).putVec4(car[1]).putVec4(car[2]).putVec4(car[3]).get());
 		}
 		try (RenderPass p = device.createCommandEncoder().createRenderPass(() -> "fgf edges", target.getColorTextureView(), OptionalInt.empty())) {
 			p.setPipeline(PIPE);

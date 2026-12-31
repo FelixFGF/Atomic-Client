@@ -21,6 +21,7 @@ public abstract class AdvancementToastMixin {
 
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void fgf$look(GuiGraphics g, Font font, long shown, CallbackInfo ci) {
+		dev.fgf.media.ClipEvents.advancement(advancement, advancement.value().display().map(d -> d.getTitle().getString()).orElse(""));
 		if (Awards.module != null && Awards.module.draw(g, advancement.value().display().orElse(null), shown)) ci.cancel();
 	}
 }

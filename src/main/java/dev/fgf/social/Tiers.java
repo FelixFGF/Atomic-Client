@@ -54,7 +54,7 @@ public final class Tiers extends Module {
 	private final Setting.Bool head = bool("head", "Above the head", true), list = bool("list", "In the player list", true), own = bool("own", "At my own name", true), retired = bool("retired", "Also retired tiers", true), name = bool("mode_name", "Name of the mode", false);
 	private final Setting.Choice place = choice("place", "Place", 0, "Before the name", "After the name");
 	private final Setting.Bool one = bool("one_color", "One colour for all", false);
-	private final Setting.Color color = color("color", "Colour", 0xFFB7A8FF);
+	private final Setting.Color color = color("color", "Colour", 0xFF8FE3FF);
 
 	public Tiers() {
 		super("tiers", "PvP tiers", Category.SOCIAL, Cost.NONE, Risk.INFO, true, "Tiers of players from the public list subtiers.net. Needs the permission \"Look up PvP tiers\".");

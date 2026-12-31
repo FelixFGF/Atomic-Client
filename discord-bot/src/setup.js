@@ -4,7 +4,7 @@ const {
   ChannelType, PermissionFlagsBits: P, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder,
   GuildVerificationLevel, GuildExplicitContentFilter, GuildDefaultMessageNotifications,
 } = require('discord.js');
-const { ROLES, STAFF_ROLES, CAT, CH, OFFICIAL, SLUG, RULES, UA, COLOR, IDEA_TAGS, TICKET_TYPES, CREATOR_COLOR, COSMETIC_TAGS } = require('./config');
+const { ROLES, STAFF_ROLES, CAT, CH, OFFICIAL, SLUG, RULES, UA, COLOR, IDEA_TAGS, TICKET_TYPES, CREATOR_COLOR, COSMETIC_TAGS, BETA_COLOR } = require('./config');
 const { linkButton } = require('./util');
 
 const VIEW = [P.ViewChannel, P.ReadMessageHistory];
@@ -56,6 +56,18 @@ async function iconBuffer() {
   return Buffer.from(await (await fetch(p.icon_url)).arrayBuffer());
 }
 
+async function bannerBuffer() {
+  const { createCanvas, loadImage } = require('@napi-rs/canvas');
+  const img = await loadImage(fs.readFileSync(path.join(__dirname, '..', 'assets', 'banner.png')));
+  const c = createCanvas(960, 540);
+  const x = c.getContext('2d');
+  x.fillStyle = '#0a1822';
+  x.fillRect(0, 0, 960, 540);
+  const h = Math.round(960 * img.height / img.width);
+  x.drawImage(img, 0, (540 - h) / 2, 960, h);
+  return c.encode('png');
+}
+
 async function setupServer(guild, { fresh = false } = {}) {
   const log = [];
   await guild.roles.fetch();
@@ -68,8 +80,8 @@ async function setupServer(guild, { fresh = false } = {}) {
   R.dev = await mkRole(guild, ROLES.dev, { color: COLOR, hoist: true, permissions: [P.ManageMessages, P.ManageThreads, P.ModerateMembers] });
   R.mod = await mkRole(guild, ROLES.mod, { color: 0x3fb950, hoist: true, permissions: [P.ManageMessages, P.ManageThreads, P.ModerateMembers, P.KickMembers, P.ManageNicknames, P.MuteMembers, P.MoveMembers] });
   R.helper = await mkRole(guild, ROLES.helper, { color: 0x57d6a5, hoist: true, permissions: [P.ManageMessages, P.ManageThreads] });
-  await mkRole(guild, ROLES.beta, { color: 0xf0a030 });
-  await mkRole(guild, ROLES.contributor, { color: 0xb388ff });
+  R.beta = await mkRole(guild, ROLES.beta, { color: BETA_COLOR, hoist: true });
+  await mkRole(guild, ROLES.contributor, { color: 0x00c8ff });
   R.member = await mkRole(guild, ROLES.member, {});
   await mkRole(guild, ROLES.updates, { mentionable: true });
   await mkRole(guild, ROLES.news, { mentionable: true });
@@ -80,7 +92,8 @@ async function setupServer(guild, { fresh = false } = {}) {
   const perms = (access, ro, voice) => {
     const V = voice ? VOICE : VIEW;
     const W = voice ? [] : WRITE;
-    const staff = staffRoles.map((r) => ({ id: r.id, allow: [...V, ...W] }));
+    const staff = [...staffRoles, guild.members.me?.roles.highest].filter(Boolean).map((r) => ({ id: r.id, allow: [...V, ...W] }));
+    if (access === 'beta') return [{ id: everyone, deny: [P.ViewChannel] }, { id: R.beta.id, allow: ro ? V : [...V, ...W], deny: ro ? W : [] }, ...staff];
     if (access === 'team') return [{ id: everyone, deny: [P.ViewChannel] }, ...staff];
     if (access === 'public') return [{ id: everyone, allow: V, deny: W }, ...staff];
     return [
@@ -98,6 +111,10 @@ async function setupServer(guild, { fresh = false } = {}) {
       { n: CH.updates, t: 'New versions, posted automatically from Modrinth.', ro: 1, announce: 1 },
       { n: CH.download, t: 'Official downloads. Only these sources are safe.', ro: 1 },
       { n: CH.creatorProgramme, t: 'Creator programme: apply to get the Creator rank and your own cape.', ro: 1 },
+      { n: CH.beta, t: 'Join the Atomic Client beta: apply, test and report bugs.', ro: 1 },
+    ]],
+    [CAT.beta, 'beta', [
+      { n: CH.betaNews, t: 'Beta news for Beta Testers. New builds are posted here automatically.', ro: 1 },
     ]],
     [CAT.community, 'members', [
       { n: CH.general, t: 'General chat. English only, please.' },
@@ -117,6 +134,7 @@ async function setupServer(guild, { fresh = false } = {}) {
     [CAT.staff, 'team', [
       { n: CH.staffChat, t: 'Staff only.' },
       { n: CH.devChat, t: 'Development talk.' },
+      { n: CH.betaBuilds, t: 'Owner only. Post "<version> <link>" here. The bot posts it to Beta News and gives it to Accept.', owner: 1 },
       { n: CH.ticketLogs, t: 'Ticket events and transcripts.' },
       { n: CH.botLogs, t: 'Bot messages and moderation log.' },
       { n: CH.voiceStaff, voice: 1 },
@@ -130,7 +148,8 @@ async function setupServer(guild, { fresh = false } = {}) {
       const cat = await ensure(guild, { name: catName, type: ChannelType.GuildCategory, overwrites: perms(access) });
       for (const c of chans) {
         if (c.forum && !withCommunity) continue;
-        C[c.n] = await ensure(guild, { ...c, name: c.n, topic: c.t, parent: cat, overwrites: perms(access, c.ro, c.voice) });
+        const ownerOnly = [{ id: everyone, deny: [P.ViewChannel] }, { id: R.owner.id, allow: [...VIEW, ...WRITE] }, { id: guild.members.me?.roles.highest.id, allow: [...VIEW, ...WRITE] }].filter((o) => o.id);
+        C[c.n] = await ensure(guild, { ...c, name: c.n, topic: c.t, parent: cat, overwrites: c.owner ? ownerOnly : perms(access, c.ro, c.voice) });
       }
     }
   };
@@ -139,11 +158,11 @@ async function setupServer(guild, { fresh = false } = {}) {
   await build(false);
   log.push('Channels ok');
 
+  // Icon and banner are set by hand in Discord. The bot never changes them.
   try {
     await guild.setName('Atomic Client');
-    await guild.setIcon(await iconBuffer());
-    log.push('Name und Icon ok');
-  } catch (e) { log.push(`Icon fehlgeschlagen (${e.message}). Lege assets/icon.png an und fuehre /setup neu aus.`); }
+    log.push('Name ok');
+  } catch (e) { log.push(`Name fehlgeschlagen (${e.message}).`); }
 
   try {
     await guild.edit({
@@ -219,6 +238,18 @@ async function setupServer(guild, { fresh = false } = {}) {
     components: [row(btn('creator_apply', 'Apply as creator', ButtonStyle.Success))],
   }, fresh);
 
+  await post(C[CH.beta], {
+    embeds: [emb('🧪 Atomic Client Beta', 'Test new features before everybody else and help us fix bugs.', BETA_COLOR)
+      .addFields(
+        { name: '🎁 What you get', value: '• **Beta Tester** role here and a **Beta Tester tag** in the client\n• Your own **Beta Tester cape**' },
+        { name: '📝 How to apply', value: 'Press **Apply for the beta**, give a reason, and a private ticket opens. Link your account with **/link** in that ticket. Everything else is optional.' },
+        { name: '🐞 What we expect', value: 'Promise to report bugs and crashes through the tickets in ' + ref('ticket') + '. Add your **log**, the **steps to reproduce** and a **screenshot** if you can. One problem per ticket.' },
+      )],
+    components: [row(
+      btn('beta_apply', '🧪 Apply for the beta', ButtonStyle.Success),
+    )],
+  }, fresh);
+
   // Pinned rules for the cosmetic forum. The bot owns this post, so the tag check skips it.
   const cos = C[CH.cosmetics];
   if (cos) {
@@ -243,7 +274,7 @@ async function setupServer(guild, { fresh = false } = {}) {
     }
   }
 
-  log.push('Panels ok (Willkommen, Regeln, Downloads, Tickets, Creator-Programm, Cosmetic-Regeln)');
+  log.push('Panels ok (Willkommen, Regeln, Downloads, Tickets, Creator-Programm, Beta, Cosmetic-Regeln)');
 
   // Discord's own AutoMod keeps working while the bot is offline. Trigger types: 3 spam, 4 word presets, 5 mention spam.
   const auto = [

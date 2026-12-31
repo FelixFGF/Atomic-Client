@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Freelook turns only the camera, the player keeps the direction the server knows. */
 @Mixin(Camera.class)
-public abstract class CameraMixin {
+public abstract class CameraMixin implements dev.fgf.cars.Mirror.Turned {
 	@Shadow
 	private boolean detached;
 
@@ -32,11 +32,18 @@ public abstract class CameraMixin {
 	@Shadow
 	public abstract Quaternionf rotation();
 
+	@Override
+	public void fgf$turn(float yaw, float pitch, boolean detached) {
+		setRotation(yaw, pitch);
+		this.detached = detached;
+	}
+
 	/** The cutscene places the camera itself. Only the picture, the player does not turn. */
 	@Inject(method = "setup", at = @At("TAIL"))
 	private void fgf$film(Level level, Entity entity, boolean detached, boolean mirrored, float partial, CallbackInfo ci) {
 		if (!Finale.filming()) {
-			float[] a = dev.fgf.look.Crown.view(entity, partial);
+			float[] a = dev.fgf.cars.Cars.view(entity, partial);
+			if (a == null) a = dev.fgf.look.Crown.view(entity, partial);
 			if (a == null) a = dev.fgf.view.Arrival.view(entity, partial);
 			if (a == null) return;
 			setRotation(a[3], a[4]);

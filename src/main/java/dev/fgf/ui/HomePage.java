@@ -47,6 +47,8 @@ public final class HomePage implements Page {
 			module("sky", "Coloured mist", "Dense mist in your colours and glowing dust", "mist"),
 			module("send", "Chat", "Look, size, motion and player list", "chat"),
 			module("social", "Player list behind Tab", "How it opens, place, size, me on top", "player_list"),
+			module("exit", "Closing the game", "How the picture closes, with a preview", "menu"),
+			module("undo", "Atomic or Minecraft menus", "Title screen and Escape menu, switch any time", "menu"),
 			module("hud", "Hotbar", "Four looks, colour and motion", "hotbar"),
 			module("plus", "Crosshair", "Shape, size, colour and motion", "crosshair"),
 			page("download", "Mods, packs and shaders", "Search, versions and updates from Modrinth", Category.GENERAL, "Mods"),

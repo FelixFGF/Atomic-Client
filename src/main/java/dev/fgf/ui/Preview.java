@@ -449,7 +449,7 @@ final class Preview {
 				day();
 				boolean path = m.id.equals("path_trace");
 				float g = y + h - 12;
-				int k = pick("palette"), own = color("color", 0xFF8876F2) | 0xFF000000, n = path ? 1 : (int) num("bands", 3);
+				int k = pick("palette"), own = color("color", 0xFF00C8FF) | 0xFF000000, n = path ? 1 : (int) num("bands", 3);
 				for (int b = 0; b < n; b++) for (int i = 0; i < 26; i++) {
 					float up = path ? 0 : 14 + 16 * b, a = t - i * 0.05f, x0 = cx - i * w * 0.02f, x1 = x0 - w * 0.02f;
 					u.line(x0, g - up + (path ? 0 : 3 * Mth.sin(a * 5)), x1, g - up + (path ? 0 : 3 * Mth.sin((a - 0.05f) * 5)), path ? 2.5f : 3.5f * (1 - i / 26f), Theme.alpha(shade(k, (b + i / 26f) / n, own), 1 - i / 26f));

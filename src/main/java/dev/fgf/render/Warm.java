@@ -29,7 +29,9 @@ public final class Warm {
 				check("block edges", Edges.compile());
 				check("colors", Grade.compile());
 				check("glass hand and ripples", Lens.compile());
+				check("cosmetics", Instances.compile());
 				check("mist", Mist.compile());
+				check("cars", dev.fgf.cars.Cars.compile());
 				check("air", Air.compileAll());
 			} catch (RuntimeException e) {
 				FgfClient.LOG.warn("Shaders are built at first use instead", e);

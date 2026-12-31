@@ -143,8 +143,13 @@ public final class Weather {
 				.withVertexFormat(DefaultVertexFormat.POSITION, VertexFormat.Mode.QUADS).build();
 	}
 
+	/** This preset is a real bank of haze, drawn by Mist, and no veil over everything. */
+	static boolean morning() {
+		return fog != null && fog.on() && fog.preset.v == 2;
+	}
+
 	public static void fog(FogData data, float distance) {
-		if (fog == null || !fog.on()) return;
+		if (fog == null || !fog.on() || morning()) return;
 		float start, end;
 		switch (fog.preset.v) {
 			case 0 -> {
@@ -154,10 +159,6 @@ public final class Weather {
 			case 1 -> {
 				start = distance * 0.35f;
 				end = distance * 1.4f;
-			}
-			case 2 -> {
-				start = 4;
-				end = Math.min(distance, 110);
 			}
 			case 3 -> {
 				start = 0;
@@ -175,6 +176,15 @@ public final class Weather {
 	/** Intensity 0..1 of the falling weather. */
 	private static float intensity(ClientLevel level, float partial) {
 		return fall.when.v == 1 ? 1 : level.getRainLevel(partial);
+	}
+
+	static boolean splashes() {
+		return fall != null && fall.on() && fall.splash.v;
+	}
+
+	/** 0..1, how much it rains. Where it falls is said by the biome. */
+	static float rain(ClientLevel level) {
+		return noRain() || fall != null && fall.on() && fall.kind.v == 1 ? 0 : fall != null && fall.on() ? intensity(level, 1) : level.getRainLevel(1);
 	}
 
 	/** Vanilla sheets are skipped while ours fall. */
@@ -271,8 +281,8 @@ public final class Weather {
 		float mx = (float) (mapX - cam.x), my = (float) (mapY - cam.y), mz = (float) (mapZ - cam.z), s = fall.speed.f();
 		if (fall.snow.v) drops(DROPS[0], uniforms(cam, 0.055f * fall.size.f(), 0.95f, light, 17, 2.1f * s, fall.turbulence.f(), mx, my, mz, 0xF6F9FF), n);
 		if (!fall.showRain.v) return;
-		drops(DROPS[1], uniforms(cam, 0.55f, 0.42f, light, 17, 19f * fall.rain.f(), 0, mx, my, mz, 0xA9C2F2), n);
-		if (fall.splash.v) drops(DROPS[2], uniforms(cam, 0.10f, 0.55f, light, 14, 1, 0, mx, my, mz, 0xC6D8FF), n / 4);
+		drops(DROPS[1], uniforms(cam, 0.45f, 0.62f, light, 17, 19f * fall.rain.f(), 0, mx, my, mz, 0xA9C2F2), n);
+		if (fall.splash.v) drops(DROPS[2], uniforms(cam, 0, 0.85f, light, 17, 19f * fall.rain.f(), 0, mx, my, mz, 0xC6D8FF), n);
 	}
 
 	private static void drops(RenderPipeline pipe, GpuBuffer u, int count) {
@@ -289,7 +299,7 @@ public final class Weather {
 			p.bindTexture("Heights", heights.view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 			p.setVertexBuffer(0, pipe == COVER_PIPE ? coverMesh : seeds);
 			p.setIndexBuffer(ib, index.type());
-			p.drawIndexed(0, 0, count * 6, 1);
+			p.drawIndexed(0, 0, count * 6, pipe == DROPS[2] ? 8 : 1); // a ring and seven droplets
 		}
 	}
 

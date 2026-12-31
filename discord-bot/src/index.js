@@ -1,6 +1,6 @@
 require('dotenv').config();
 const {
-  Client, GatewayIntentBits: I, SlashCommandBuilder, PermissionFlagsBits: P, EmbedBuilder, MessageFlags,
+  Client, GatewayIntentBits: I, SlashCommandBuilder, PermissionFlagsBits: P, EmbedBuilder, MessageFlags, AttachmentBuilder,
 } = require('discord.js');
 const { ROLES, CH, COLOR, COSMETIC_TYPE_TAGS } = require('./config');
 const { setupServer } = require('./setup');
@@ -8,6 +8,11 @@ const sup = require('./support');
 const modrinth = require('./modrinth');
 const { buildCard, createLinkCode, linkedName, awardChatXp } = require('./card');
 const automod = require('./automod');
+const beta = require('./beta');
+const bugreport = require('./bugreport');
+const betasync = require('./betasync');
+const forumGuard = require('./forum');
+const moderation = require('./moderation');
 const { isStaff, findChannel, findRole, botLog, cut } = require('./util');
 
 if (!process.env.DISCORD_TOKEN) {
@@ -15,7 +20,7 @@ if (!process.env.DISCORD_TOKEN) {
   process.exit(1);
 }
 
-const client = new Client({ intents: [I.Guilds, I.GuildMessages, I.MessageContent] });
+const client = new Client({ intents: [I.Guilds, I.GuildMembers, I.GuildMessages, I.MessageContent] });
 const eph = sup.eph;
 
 const COMMANDS = [
@@ -40,6 +45,18 @@ const COMMANDS = [
   new SlashCommandBuilder().setName('strikes').setDescription('Send a user’s moderation report to #owner-reports')
     .setDefaultMemberPermissions(P.ModerateMembers)
     .addUserOption((o) => o.setName('user').setDescription('Member').setRequired(true)),
+  new SlashCommandBuilder().setName('bugs').setDescription('Bug and crash tickets as one HTML file (print to PDF)')
+    .setDefaultMemberPermissions(P.Administrator),
+  new SlashCommandBuilder().setName('unbeta').setDescription('Remove a member from the beta and their in-game beta tag')
+    .setDefaultMemberPermissions(P.Administrator)
+    .addUserOption((o) => o.setName('user').setDescription('Member').setRequired(true)),
+  new SlashCommandBuilder().setName('cosmetics').setDescription('Accepted cosmetic posts as one HTML file; sets them to In review'),
+  new SlashCommandBuilder().setName('ideas').setDescription('Idea posts as one HTML file; sets listed posts to Under Review'),
+  new SlashCommandBuilder().setName('status').setDescription('Set the status tag of this forum post')
+    .addStringOption((o) => o.setName('tag').setDescription('Status').setRequired(true).addChoices(
+      ...['Under Review', 'Planned', 'In Progress', 'Implemented', 'Declined', 'New', 'In review', 'Accepted']
+        .map((n) => ({ name: n, value: n })),
+    )),
   new SlashCommandBuilder().setName('update-test').setDescription('Re-post the latest Modrinth version (test)')
     .setDefaultMemberPermissions(P.ManageMessages),
 ].map((c) => c.toJSON());
@@ -54,10 +71,28 @@ client.once('clientReady', async () => {
   for (const g of client.guilds.cache.values()) {
     await registerCommands(g);
     await sup.ensureCreatorRole(g).catch((e) => console.error('Creator role:', e.message));
+    // shortcut: one-time rename of the cosmetics tag, remove this line after it ran once
+    await forumGuard.renameTag(g, 'In client', 'Implemented').catch((e) => console.error('Tag rename:', e.message));
   }
   modrinth.start(client);
+  beta.start(client);
+  betasync.start(client);
 });
 client.on('guildCreate', registerCommands);
+
+client.on('guildMemberUpdate', (o, n) => {
+  const role = findRole(n.guild, ROLES.beta);
+  if (!role) return;
+  const had = o.roles.cache.has(role.id), has = n.roles.cache.has(role.id);
+  if (had !== has) betasync.syncRoleChange(n, has);
+});
+client.on('guildMemberRemove', (m) => {
+  const role = findRole(m.guild, ROLES.beta);
+  if (role && m.roles.cache.has(role.id)) betasync.syncRoleChange(m, false);
+});
+
+// Forum status and list commands: Admin, Owner or Developer.
+const hasRight = (i) => i.memberPermissions.has(P.Administrator) || i.member.roles.cache.some((r) => [ROLES.owner, ROLES.dev].includes(r.name));
 
 async function onCommand(i) {
   if (i.commandName === 'setup') {
@@ -69,6 +104,7 @@ async function onCommand(i) {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     try {
       const code = await createLinkCode(i.user.id, i.user.username);
+      if (i.member) betasync.watchLink(i.member);
       return i.editReply(`Your link code: **${code}**\nIn Atomic Client: **Discord → Link account**, type the code. Valid 10 minutes.`);
     } catch (e) {
       return i.editReply(`Could not create a code: ${e.message}`);
@@ -125,6 +161,47 @@ async function onCommand(i) {
     return i.reply(eph(`Posted in ${ch}.`));
   }
 
+  if (i.commandName === 'bugs') {
+    if (!i.memberPermissions.has(P.Administrator)) return i.reply(eph('Admins only.'));
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const reports = await bugreport.embedFiles(await bugreport.collect(i.guild));
+    const file = new AttachmentBuilder(Buffer.from(bugreport.renderHtml(reports), 'utf8'), { name: `atomic-bug-report-${new Date().toISOString().slice(0, 10)}.html` });
+    for (const r of reports) await r.channel.send(`📋 This ticket was summarized into an .html file (${file.name}). Your problem will be looked at soon.`).catch(() => {});
+    return i.editReply({ content: `${reports.length} claimed bug and crash tickets. Open the file in Chrome, then Print → Save as PDF.`, files: [file] });
+  }
+
+  if (i.commandName === 'cosmetics' || i.commandName === 'ideas') {
+    if (!hasRight(i)) return i.reply(eph('Owner, Developer or Admin only.'));
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const key = i.commandName;
+    const r = await forumGuard.listAndSet(i.guild, key).catch((e) => ({ error: e.message }));
+    if (r.error) return i.editReply(r.error);
+    const file = new AttachmentBuilder(Buffer.from(bugreport.renderHtml(await bugreport.embedFiles(r.reports), `Atomic Client: ${r.cfg.title}`), 'utf8'), { name: `atomic-${key}-${new Date().toISOString().slice(0, 10)}.html` });
+    return i.editReply({ content: `${r.total} posts listed. ${r.set} set to ${r.cfg.set}, ${r.skipped} flagged and skipped.`, files: [file] });
+  }
+
+  if (i.commandName === 'status') {
+    if (!hasRight(i)) return i.reply(eph('Owner, Developer or Admin only.'));
+    const post = i.channel;
+    if (!post?.isThread?.() || !forumGuard.keyOf(post.parent)) return i.reply(eph('Run this inside an ideas or cosmetics post.'));
+    const tag = i.options.getString('tag');
+    try { await forumGuard.setStatus(post, tag); } catch (e) { return i.reply(eph(e.message)); }
+    return i.reply(eph(`Status set to ${tag}.`));
+  }
+
+  if (i.commandName === 'unbeta') {
+    if (!i.memberPermissions.has(P.Administrator)) return i.reply(eph('Admins only.'));
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const member = await i.guild.members.fetch(i.options.getUser('user').id).catch(() => null);
+    const role = findRole(i.guild, ROLES.beta);
+    if (!member || !role) return i.editReply('Member or Beta Tester role not found.');
+    if (!member.roles.cache.has(role.id)) return i.editReply(`${member} is not a Beta Tester.`);
+    await member.roles.remove(role);
+    const result = await betasync.syncRoleChange(member, false);
+    await member.send('Your Atomic Client beta access was removed. To get back in, apply again in the beta channel and link your account with /link.').catch(() => {});
+    return i.editReply(`${member} removed from the beta. In-game tag: ${result === 'off' ? 'removed' : 'not linked, nothing to remove'}.`);
+  }
+
   if (i.commandName === 'update-test') {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     const v = await modrinth.announceLatest(client);
@@ -157,6 +234,9 @@ async function onButton(i) {
   if (id === 'ticket_claim') return sup.claimTicket(i);
   if (id === 'ticket_close') return sup.closeTicket(i);
   if (id === 'creator_apply') return sup.showCreatorForm(i);
+  if (id === 'beta_apply') return sup.showBetaForm(i);
+  if (id === 'beta_accept') return sup.betaAccept(i);
+  if (id === 'beta_decline') return sup.showDeclineForm(i);
   if (id === 'creator_accept') return sup.creatorAccept(i);
   if (id === 'creator_decline') return sup.showDeclineForm(i);
 }
@@ -169,7 +249,13 @@ client.on('interactionCreate', async (i) => {
     if (i.isModalSubmit() && i.customId.startsWith('appeal_modal:')) return await automod.appealSubmit(i);
     if (i.isButton() && /^appeal_(ok|no):/.test(i.customId)) return await automod.appealDecide(i);
     if (i.isButton()) return await onButton(i);
+    if (i.isModalSubmit() && /^(ticket_modal|beta_modal|creator_modal|creator_decline_modal)/.test(i.customId)) {
+      const why = [...i.fields.fields.values()].map((f) => moderation.check(f.value)).find(Boolean);
+      if (why) return i.reply(eph(why));
+    }
     if (i.isModalSubmit() && i.customId.startsWith('ticket_modal:')) return await sup.createTicket(i);
+    if (i.isModalSubmit() && i.customId === 'beta_modal') return await sup.createBetaTicket(i);
+    if (i.isModalSubmit() && i.customId === 'beta_accept_modal') return await sup.betaAcceptSubmit(i);
     if (i.isModalSubmit() && i.customId === 'creator_modal') return await sup.createCreatorTicket(i);
     if (i.isModalSubmit() && i.customId === 'creator_decline_modal') return await sup.declineCreator(i);
   } catch (e) {
@@ -181,6 +267,16 @@ client.on('interactionCreate', async (i) => {
 
 // Protection: official sources only. Staff is exempt. Tickets may contain crash logs.
 client.on('messageCreate', async (m) => {
+  if (m.guild && m.member && !m.author.bot && m.channel.topic?.startsWith('ticket:') && !isStaff(m.member)) {
+    const why = moderation.check(m.content);
+    if (why) {
+      await m.delete().catch(() => {});
+      const note = await m.channel.send(`${m.author} ${why}`).catch(() => null);
+      if (note) setTimeout(() => note.delete().catch(() => {}), 10e3);
+      return;
+    }
+  }
+  if (m.guild && m.channel.name === CH.betaBuilds && !m.author.bot) return beta.checkBuilds(m.guild).catch((e) => console.error('beta:', e.message));
   if (m.author.bot || !m.guild || !m.member || isStaff(m.member)) return;
   const removed = await automod.handle(m).catch((e) => console.error('automod:', e.message));
   if (!removed && !m.channel.topic?.startsWith('ticket:')) await awardChatXp(m.author.id).catch((e) => console.error('xp:', e.message));
@@ -193,10 +289,23 @@ client.on('messageUpdate', async (before, m) => {
 });
 
 // Cosmetic forum: one type tag, New tag added, max 3 open posts per person. Bot-made posts (rules) are skipped.
+client.on('threadUpdate', (o, n) => forumGuard.guard(n).catch((e) => console.error('guard:', e.message)));
+
 client.on('threadCreate', async (t) => {
   try {
     const forum = t.parent;
-    if (!forum || forum.name !== CH.cosmetics || t.ownerId === client.user.id) return;
+    if (!forum || t.ownerId === client.user.id) return;
+    if (forum.name === CH.cosmetics || forum.name === CH.ideas) {
+      const starter = await t.fetchStarterMessage().catch(() => null);
+      const why = moderation.check(`${t.name}\n${starter?.content ?? ''}`);
+      if (why) {
+        const u = await client.users.fetch(t.ownerId).catch(() => null);
+        await u?.send(`Your post "${t.name}" was removed. ${why}`).catch(() => {});
+        return t.delete().catch(() => {});
+      }
+    }
+    if (forum.name === CH.ideas) return forumGuard.guard(t);
+    if (forum.name !== CH.cosmetics) return;
     const tagName = (id) => forum.availableTags.find((x) => x.id === id)?.name;
     const applied = t.appliedTags.map(tagName);
     const types = applied.filter((n) => COSMETIC_TYPE_TAGS.includes(n));
@@ -206,8 +315,7 @@ client.on('threadCreate', async (t) => {
       await t.send(`<@${t.ownerId}> this post was locked: ${why}. Open a new post once fixed.`);
       return t.setLocked(true);
     }
-    const newTag = forum.availableTags.find((x) => x.name === 'New');
-    if (newTag) await t.setAppliedTags([...t.appliedTags, newTag.id]);
+    await forumGuard.setStatus(t, 'New');
   } catch (e) { console.error('threadCreate:', e); }
 });
 

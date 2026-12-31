@@ -20,8 +20,9 @@ import net.minecraft.world.item.ItemStack;
 
 /** Draws outfit and emotes on player models. Called from two small mixins and as a normal render layer. */
 public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel> {
-	private static final ModelPart[] LIMBS = new ModelPart[6];
-	private static final float[] SAVED = new float[18];
+	static final ModelPart[] LIMBS = new ModelPart[6];
+	/** What the game had set before an emote. */
+	static final float[] SAVED = new float[18];
 
 	private PlayerLook(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
 		super(parent);
@@ -55,14 +56,14 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 		var mc = net.minecraft.client.Minecraft.getInstance();
 		if (mc.level == null) return;
 		boolean me = !w.o.emote.isEmpty();
-		if (me && !Emotes.links(w.o.emote)) return;
+		if (me && (!Emotes.links(w.o.emote) || Circle.in(e.getUUID(), w.o))) return;
 		if (!me && !stands(e)) return;
 		for (var p : mc.level.players()) {
 			if (p == e || p.distanceToSqr(e) > 2.2 * 2.2 || Math.abs(p.getY() - e.getY()) > 0.4 || p.isInvisible()) continue;
 			Outfit o = Wear.of(p);
 			if (o == null) continue;
 			boolean other = !o.emote.isEmpty();
-			if (other && (!Emotes.links(o.emote) || charging(o))) continue;
+			if (other && (!Emotes.links(o.emote) || charging(o) || Circle.in(p.getUUID(), o))) continue;
 			if (!me && !other || !other && !stands(p)) continue;
 			// both take the facing of the same one of the two, or the hands would miss each other
 			boolean mine = me && (!other || e.getUUID().compareTo(p.getUUID()) < 0);
@@ -98,6 +99,10 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			s.setData(Outfit.KEY, null);
 			return;
 		}
+		if (o.outfit > 0 && Wear.outfit.hideArmor.v) {
+			if (!s.chestEquipment.is(net.minecraft.world.item.Items.ELYTRA)) s.chestEquipment = ItemStack.EMPTY;
+			s.legsEquipment = s.feetEquipment = ItemStack.EMPTY;
+		}
 		Outfit.Worn w = new Outfit.Worn(o);
 		w.ground = e.onGround();
 		w.o.motion.jump(w.ground, e.getY());
@@ -106,20 +111,16 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			w.move.trick = w.o.motion.trick;
 		}
 		w.flying = s.isFallFlying;
+		w.sprint = e.isSprinting();
+		w.climb = e.onClimbable() && !w.ground;
+		float facing = s.bodyRot * Mth.DEG_TO_RAD;
+		w.back = (e.getX() - e.xo) * -Mth.sin(facing) + (e.getZ() - e.zo) * Mth.cos(facing) < -0.02;
 		w.speed = Math.min(1, s.walkAnimationSpeed);
 		w.up = (float) e.getDeltaMovement().y;
 		w.armored = !s.chestEquipment.isEmpty();
+		w.armorOver = w.armored || !s.legsEquipment.isEmpty() || !s.feetEquipment.isEmpty();
+		if (o != Wear.own) w.pixel = Emotes.pixel(o.pixel);
 		w.noCape = o != Wear.own && Wear.cape.hideOthers.v;
-		Motion pet = o.motion;
-		if (o.pet > 0 && pet.placed) {
-			w.petOut = true;
-			w.petX = (float) (Mth.lerp(partial, pet.xo, pet.x) - Mth.lerp(partial, e.xo, e.getX()));
-			w.petY = (float) (Mth.lerp(partial, pet.yo, pet.y) - Mth.lerp(partial, e.yo, e.getY()));
-			w.petZ = (float) (Mth.lerp(partial, pet.zo, pet.z) - Mth.lerp(partial, e.zo, e.getZ()));
-			w.petYaw = Mth.rotLerp(partial, pet.yawo, pet.yaw);
-			w.petStride = Mth.lerp(partial, pet.strideo, pet.stride);
-			w.petPace = Mth.lerp(partial, pet.paceo, pet.pace);
-		}
 		if (o == Wear.own && Wear.armor.on()) bare(s);
 		if (o.cape > 0 && !w.noCape) s.showCape = false;
 		// the elytra texture goes away, the wings are what you fly with
@@ -135,14 +136,21 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			int l = s.lightCoords;
 			s.lightCoords = net.minecraft.client.renderer.LightTexture.pack(Math.max(net.minecraft.client.renderer.LightTexture.block(l), Math.round(14 * Finale.dark())), net.minecraft.client.renderer.LightTexture.sky(l));
 		}
-		if (w.emote != null && !w.emote.mobile) {
+		if (w.emote != null && !w.emote.mobile && !w.fading) {
 			if (Float.isNaN(o.yaw)) o.yaw = s.bodyRot;
 			float head = s.bodyRot + s.yRot;
+			// looking round further than 50 degrees takes the body along, smoothly; the props and models follow the body
+			long now = System.nanoTime();
+			float dt = Math.min(0.1f, (now - o.yawAt) / 1e9f);
+			o.yawAt = now;
+			float off = Mth.wrapDegrees(head - o.yaw);
+			if (Math.abs(off) > 50 && !Circle.in(e.getUUID(), o)) o.yaw += (off - Math.signum(off) * 50) * (1 - (float) Math.exp(-5 * dt));
 			s.bodyRot = o.yaw;
 			s.yRot = Mth.clamp(Mth.wrapDegrees(head - o.yaw), -70, 70);
 		}
+		boolean seated = Circle.place(e, s, w);
 		// hands only where the emote leaves the arms free: in "I am Atomic" before the charge and after the blast
-		if (!(w.emote instanceof Finale.Act && w.move.t >= 20 && w.move.t < 30)) link(e, s, w);
+		if (!seated && !(w.emote instanceof Finale.Act && w.move.t >= 20 && w.move.t < 30)) link(e, s, w);
 		s.setData(Outfit.KEY, w);
 	}
 
@@ -157,9 +165,12 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 
 	public static void pose(PlayerModel m, AvatarRenderState s) {
 		Outfit.Worn w = s.getData(Outfit.KEY);
+		if (w != null && w.o != null && w.o.outfit == Wear.OUTFITS.length - 1) m.head.visible = false; // "Headless": the head is not drawn, others see it by the outfit
 		if (w != null && w.emote == null && w.hover > 0) hover(m, s.ageInTicks / 20, w.hover);
 		else if (w != null && w.emote == null) Stance.module.pose(m, s, w);
 		if (w == null) return;
+		// an own dance blends from and to the way this player stands and walks
+		if (w.emote instanceof Fresh.Keyed && w.move.in(Fresh.OUT) * w.move.out < 1) Stance.module.pose(m, s, w);
 		if (w.emote == null) {
 			hands(m, w);
 			return;
@@ -177,9 +188,11 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			SAVED[i * 3 + 2] = p.zRot;
 			if (i > 0) p.setRotation(0, 0, 0);
 		}
+		w.move.walkPos = s.walkAnimationPos;
+		w.move.walkSpeed = Math.min(1, s.walkAnimationSpeed);
 		w.emote.pose(m, w.move);
-		float in = w.move.in(0.25f);
-		if (in < 1) for (int i = 0; i < 6; i++) {
+		float in = w.move.in(0.25f) * w.move.out;
+		if (in < 1 && !(w.emote instanceof Fresh.Keyed)) for (int i = 0; i < 6; i++) { // those blend by themselves
 			ModelPart p = LIMBS[i];
 			p.setRotation(Mth.lerp(in, SAVED[i * 3], p.xRot), Mth.lerp(in, SAVED[i * 3 + 1], p.yRot), Mth.lerp(in, SAVED[i * 3 + 2], p.zRot));
 		}
@@ -199,6 +212,15 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 	public void submit(PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState s, float yaw, float pitch) {
 		Outfit.Worn w = s.getData(Outfit.KEY);
 		if (w == null || s.isInvisible) return;
+		Model3d.style = w.pixel;
+		try {
+			draw(pose, out, light, s, w);
+		} finally {
+			Model3d.style = null;
+		}
+	}
+
+	private void draw(PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState s, Outfit.Worn w) {
 		Outfit o = w.o;
 		float age = s.ageInTicks / 20;
 		PlayerModel m = getParentModel();
@@ -208,6 +230,14 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			return;
 		}
 		if (w.emote == null && w.based && o.motion.chair > 0) chair(w.base, out, light, o.motion.chair);
+		if (Stance.module.blinks()) {
+			pose.pushPose();
+			m.root().translateAndRotate(pose);
+			m.head.translateAndRotate(pose);
+			Lids.draw(pose, out, light, s, w.emote == null && o.motion.chair > 0 ? o.motion.doze : s.pose == net.minecraft.world.entity.Pose.SLEEPING ? 1 : 0);
+			pose.popPose();
+		}
+		if (w.emote == null && w.based && w.stepped) Swings.trail(w.base, out, w.body, s);
 		if (o.hat > 0 && s.headItem.isEmpty()) {
 			pose.pushPose();
 			m.root().translateAndRotate(pose);
@@ -217,6 +247,7 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			pose.translate(0, 0.45f * (1 - k), 0);
 			pose.scale(k, k, k);
 			Model3d.get(Wear.HAT_FILES[o.hat]).submit(pose, out, light, 0, (part, p) -> {
+				Idle.apply(part, p, age);
 				if (part.equals("float")) p.translate(0, 0.035f * Mth.sin(age * 2.2f), 0);
 				else if (part.startsWith("flame")) {
 					float f = 1 + 0.18f * Mth.sin(age * 17 + part.charAt(5) * 1.9f);
@@ -226,6 +257,7 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			});
 			pose.popPose();
 		}
+		if (o.outfit > 0) outfit(pose, out, light, m, w, age);
 		int own = o == Wear.own ? OwnModel.module.place() : -1;
 		if (own == 0) {
 			pose.pushPose();
@@ -250,13 +282,14 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			m.body.translateAndRotate(pose);
 			pose.scale(-1, -1, 1);
 			if (!s.chestEquipment.isEmpty()) pose.translate(0, 0, 0.06f);
-			if (o.wings > 0) wings(pose, out, light, w);
-			if (o.back > 0) back(pose, out, light, o);
-			if (o.cape > 0 && !w.noCape) cape(pose, out, light, s, w, age);
+			boolean bulky = o.back >= Wear.BULKY;
+			if (o.wings > 0 && !bulky) wings(pose, out, light, w);
+			if (o.back > 0) back(pose, out, light, o, age, w.flying);
+			if (o.cape > 0 && !w.noCape && !bulky) cape(pose, out, light, s, w, age);
 			pose.popPose();
 		}
 		if (!w.based) return;
-		if (w.emote != null) w.emote.props(w.base, out, light, w.move, o);
+		if (w.emote != null && !w.fading && !(w.guest && w.emote.id.equals("campfire"))) w.emote.props(w.base, out, light, w.move, o);
 		if (own == 2) {
 			PoseStack side = new PoseStack();
 			side.last().set(w.base.last());
@@ -334,7 +367,25 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 		p.popPose();
 	}
 
-	private static void back(PoseStack p, SubmitNodeCollector out, int light, Outfit o) {
+	private static final String[] LIMBS_OUT = {"body", "arm_r", "arm_l", "leg_r", "leg_l"};
+
+	/** Every limb of the outfit hangs on the limb of the player, so it walks, swings and sneaks with it. Over armor it is a little wider. */
+	private static void outfit(PoseStack pose, SubmitNodeCollector out, int light, PlayerModel m, Outfit.Worn w, float age) {
+		if (Wear.OUTFIT_FILES[w.o.outfit].isEmpty()) return; // Headless has no model
+		Model3d model = Model3d.get(Wear.OUTFIT_FILES[w.o.outfit]);
+		ModelPart[] limb = {m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
+		float wide = w.armorOver && !Wear.outfit.hideArmor.v ? 1.16f : 1;
+		for (int i = 0; i < 5; i++) {
+			pose.pushPose();
+			m.root().translateAndRotate(pose);
+			limb[i].translateAndRotate(pose);
+			pose.scale(-wide, -1, wide);
+			model.submit(pose, out, light, 0, (part, q) -> Idle.apply(part, q, age), LIMBS_OUT[i]);
+			pose.popPose();
+		}
+	}
+
+	private static void back(PoseStack p, SubmitNodeCollector out, int light, Outfit o, float age, boolean flying) {
 		p.pushPose();
 		if (o.back == 2) { // guitar
 			p.translate(0.12f, -0.48f, 0.20f);
@@ -347,7 +398,11 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			p.scale(0.75f, -0.75f, 0.75f);
 			p.translate(0, -0.24f, 0);
 		}
-		Model3d.get(Wear.BACK_FILES[o.back]).submit(p, out, light, 0, null);
+		Model3d.get(Wear.BACK_FILES[o.back]).submit(p, out, light, 0, (part, q) -> {
+			// in flight the folding wings of the back spread out to the sides
+			if (flying && part.endsWith("_flap")) q.mulPose(Axis.ZP.rotationDegrees(part.contains("_l") ? -55 : 55));
+			Idle.apply(part, q, age);
+		});
 		p.popPose();
 	}
 
@@ -361,16 +416,18 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 		if (!menu) full.get3x3(body).scale(1 / size);
 		float swing = menu ? 0 : Mth.cos(s.walkAnimationPos * 0.6662f) * 1.4f * s.walkAnimationSpeed;
 		Cloak c = menu ? o.motion.menuCloak : o.motion.cloak;
+		c.rounds = menu || s.distanceToCameraSq < 64 ? 8 : 4;
 		c.move(body, menu ? 0 : s.x, menu ? 0 : s.y, menu ? 0 : s.z, System.nanoTime(), (menu ? w.hover > 0 ? 3.2f : 0.8f : 1) * (o == Wear.own ? Wear.cape.wind.f() : 1), swing, -swing);
-		boolean dev = o.cape == Wear.DEV_CAPE, mine = o == Wear.own; // the settings change only the own cape
+		String glow = Wear.glow(o.cape);
+		boolean mine = o == Wear.own; // the settings change only the own cape
 		float wide = mine ? Wear.cape.width.f() : 1, tall = mine ? Wear.cape.length.f() : 1;
 		int tint = mine ? Wear.cape.tint.v : -1, shine = mine && Wear.cape.glow.v ? net.minecraft.client.renderer.LightTexture.FULL_BRIGHT : light;
 		out.submitCustomGeometry(p, RenderTypes.entityCutoutNoCull(Wear.capeTexture(o.cape)), (m, v) -> cloth(m, v, shine, c, 0, tint, 0, wide, tall));
-		if (!dev) return;
+		if (glow == null) return;
 		// 24 pictures of the light on the cloth, two are blended so it flows at every frame rate
 		float at = age * 12 % 24;
 		int now = (int) at, a = Math.round(255 * (at - now));
-		out.order(1).submitCustomGeometry(p, RenderTypes.entityTranslucentEmissive(FgfClient.id("textures/cape/developer_glow.png")), (m, v) -> {
+		out.order(1).submitCustomGeometry(p, RenderTypes.entityTranslucentEmissive(FgfClient.id("textures/cape/" + glow + "_glow.png")), (m, v) -> {
 			cloth(m, v, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, c, 0.004f, 255 - a << 24 | 0xFFFFFF, now + 1, wide, tall);
 			cloth(m, v, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT, c, 0.006f, a << 24 | 0xFFFFFF, (now + 1) % 24 + 1, wide, tall);
 		});
@@ -389,41 +446,18 @@ public final class PlayerLook extends RenderLayer<AvatarRenderState, PlayerModel
 			nx /= n;
 			ny /= n;
 			nz /= n;
-			v.addVertex(m, (k.x(y, x) + nx * off) * wide, (k.y(y, x) + ny * off) * tall, k.z(y, x) + nz * off).setColor(color).setUv((fx + 1 - (float) x / cols) * us, (fy + (float) y / rows) * vs).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m, nx, ny, nz);
+			v.addVertex(m, (k.x(y, x) + nx * off) * wide, (k.y(y, x) + ny * off) * tall, k.z(y, x) + nz * off).setColor(color).setUv((fx + (float) x / cols) * us, (fy + (float) y / rows) * vs).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(m, nx, ny, nz);
 		}
 	}
 
+	/** Only in menus, where the player is drawn much larger: there the pet stands beside. In the world {@link Pets} draws it. */
 	private static void pet(PoseStack base, SubmitNodeCollector out, int light, Outfit.Worn w, float age) {
-		float k = w.o == Wear.own ? Wear.pet.scale() : 1, step = w.petStride, pace = w.petPace;
-		boolean robot = Wear.flies(w.o.pet), fours = Wear.PET_FILES[w.o.pet].matches("pet_(fox|turtle)"), snowman = w.o.pet == Wear.SNOWMAN;
 		var b = base.last().pose();
+		if (b.m00() * b.m00() + b.m01() * b.m01() + b.m02() * b.m02() < 2) return;
 		PoseStack p = new PoseStack();
-		if (w.petOut && b.m00() * b.m00() + b.m01() * b.m01() + b.m02() * b.m02() < 2) { // in the world. In menus the player is drawn much larger, there it stands beside.
-			p.translate(b.m30() + w.petX, b.m31() + w.petY, b.m32() + w.petZ);
-			p.mulPose(Axis.YP.rotationDegrees(180 - w.petYaw));
-		} else {
-			p.last().set(base.last());
-			p.translate(0.85f, robot ? 1.3f : 0, 0.1f);
-			step = pace = 0;
-		}
-		float hop = snowman ? Math.abs(Mth.sin(step * 0.5f)) * 0.16f * pace : 0, sway = Mth.sin(step) * pace;
-		if (!robot) shadow(p, out, 0.24f * k, 0.35f);
-		p.translate(0, robot ? 0.06f * Mth.sin(age * 1.9f) : hop, 0);
-		if (robot) p.mulPose(Axis.XP.rotationDegrees(-16 * pace));
-		else if (!snowman) p.mulPose(Axis.ZP.rotationDegrees((fours ? 2.5f : 9) * sway)); // penguins waddle
-		float squash = snowman ? 1 + 0.10f * pace * Mth.cos(step) : 1 + 0.012f * Mth.sin(age * 2.4f);
-		p.scale(k * (2 - squash), k * squash, k * (2 - squash));
-		float turn = step;
-		Model3d.get(Wear.PET_FILES[w.o.pet]).submit(p, out, light, 0, (part, q) -> {
-			int side = part.endsWith("_r") ? 1 : -1;
-			if (part.equals("head")) {
-				q.mulPose(Axis.YP.rotationDegrees(14 * Mth.sin(age * 0.7f) * (1 - w.petPace)));
-				q.mulPose(Axis.ZP.rotationDegrees(5 * Mth.sin(age * 1.3f)));
-			} else if (part.startsWith("rotor")) q.mulPose(Axis.YP.rotationDegrees(age * 1500 % 360));
-			else if (fours && part.startsWith("arm")) q.mulPose(Axis.XP.rotationDegrees(-34 * w.petPace * Mth.sin(turn) * side));
-			else if (part.startsWith("arm")) q.mulPose(Axis.ZP.rotationDegrees(side * (8 + 8 * Mth.sin(age * 3) + 26 * w.petPace)));
-			else if (part.startsWith("leg")) q.mulPose(Axis.XP.rotationDegrees(34 * w.petPace * Mth.sin(turn) * side));
-		});
+		p.last().set(base.last());
+		p.translate(0.85f, Pet.body(w.o.pet) == Pet.Body.HOVER || Pet.body(w.o.pet) == Pet.Body.BIRD ? 1.3f : 0, 0.1f);
+		Pets.figure(p, out, light, w.o.pet, w.o == Wear.own ? Wear.pet.scale() : 1, null, 0, age);
 	}
 
 	/** Soft round shadow for things that hover. */

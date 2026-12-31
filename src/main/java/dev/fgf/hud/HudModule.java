@@ -146,6 +146,15 @@ public abstract class HudModule extends Module {
 		scale.set(scale.v + d);
 	}
 
+	/** Place and size as they came, also for parts whose place their own module keeps. */
+	void resetPlace() {
+		Module m = subject();
+		for (String id : java.util.List.of("x", "y", "scale", "anchor", "move_x", "move_y", "off_x", "off_y", "off_scale", "width", "height", "size")) {
+			Setting s = m.setting(id);
+			if (s != null) s.reset();
+		}
+	}
+
 	/** Sets w and h. Return false to hide the part this frame. demo = the editor is open and wants something to show. */
 	protected abstract boolean layout(Draw d, boolean demo);
 

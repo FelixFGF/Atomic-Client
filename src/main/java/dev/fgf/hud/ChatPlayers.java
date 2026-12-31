@@ -35,6 +35,7 @@ final class ChatPlayers {
 	private List<PlayerInfo> shown = List.of();
 	private int first;
 	private PlayerInfo card;
+	private boolean tip; // the mouse is over the beta pill
 	private static final String[] ACTIONS = {"NameMC", "Message", "Copy ID"};
 	private long last = System.nanoTime();
 
@@ -92,6 +93,7 @@ final class ChatPlayers {
 		float dt = Math.min(0.1f, (now - last) / 1e9f), o = Anim.enabled ? Anim.clamp01(open.to(wanted ? 1 : 0, dt)) : wanted ? 1 : 0;
 		last = now;
 		refresh();
+		tip = false;
 		search.visible = wanted && o > 0.9f;
 		DRAW.begin(g);
 		if (o < 1) {
@@ -112,7 +114,14 @@ final class ChatPlayers {
 				var p = shown.get(first + i);
 				float ry = y + 18 + i * ROW;
 				if (mx >= x && mx < x + W && my >= ry && my < ry + ROW) DRAW.rect(x + 4, ry, W - 8, ROW - 1, 3, Theme.wash(0x30));
-				DRAW.text(SdfFont.TEXT, DRAW.fit(SdfFont.TEXT, p.getProfile().name(), 7.5f, 84), x + 21, ry + 3, 7.5f, Theme.TEXT);
+				boolean beta = dev.fgf.social.Progress.betaOf(p.getProfile().name());
+				String nm = DRAW.fit(SdfFont.TEXT, p.getProfile().name(), 7.5f, beta ? 62 : 84);
+				DRAW.text(SdfFont.TEXT, nm, x + 21, ry + 3, 7.5f, Theme.TEXT);
+				if (beta) {
+					float bx = x + 24 + DRAW.width(SdfFont.TEXT, nm, 7.5f), by = ry + 2.5f;
+					dev.fgf.social.Badge.pill(DRAW, bx, by, dev.fgf.social.Badge.PILL_H);
+					tip |= mx >= bx && mx < bx + dev.fgf.social.Badge.PILL_W && my >= by && my < by + dev.fgf.social.Badge.PILL_H;
+				}
 				int ms = p.getLatency();
 				DRAW.right(SdfFont.TEXT, ms + " ms", x + W - 8, ry + 3.3f, 7, ms < 80 ? Theme.GOOD : ms < 180 ? Theme.WARN : Theme.BAD);
 			}
@@ -120,6 +129,13 @@ final class ChatPlayers {
 			if (o > 0.9f) for (int i = 0; i < rows() && first + i < shown.size(); i++) PlayerFaceRenderer.draw(g, shown.get(first + i).getSkin(), Math.round(x) + 8, Math.round(y) + 20 + i * ROW, 9);
 			if (search.visible) search.render(g, mx, my, 0);
 			if (card != null && o > 0.9f) card(g, mx, my);
+			if (tip && o > 0.9f) {
+				String s = T.t(dev.fgf.social.Badge.BETA_TIP);
+				float w = DRAW.width(SdfFont.TEXT, s, 7.5f) + 12, tx = Math.min(mx + 8, width - w - 2), ty = my - 17;
+				DRAW.glass(tx, ty, w, 13, 3, Theme.glass(0xF0));
+				DRAW.text(SdfFont.TEXT, s, tx + 6, ty + 3.3f, 7.5f, Theme.TEXT);
+				DRAW.flush();
+			}
 		}
 		DRAW.alpha = 1;
 		DRAW.flush();
@@ -146,9 +162,14 @@ final class ChatPlayers {
 		var tiers = dev.fgf.social.Tiers.all(id);
 		if (tiers.isEmpty()) DRAW.text(SdfFont.TEXT, T.t(dev.fgf.core.Permission.TIERS.granted() ? "No tiers known" : "Tiers are not allowed"), x + 8, y + 38, 7, Theme.MUTED);
 		boolean creator = dev.fgf.social.Creators.handle(card.getProfile().name()) != null;
-		int lvl = dev.fgf.social.Progress.levelOf(card.getProfile().name());
+		int lvl = id.equals(Minecraft.getInstance().getUser().getProfileId()) ? dev.fgf.social.Progress.self().level() : 0; // a level is only for the player it belongs to
 		if (lvl > 0) DRAW.text(SdfFont.BOLD, T.t("Level") + " " + lvl, x + 34, y + 29, 7.5f, 0xFF00C8FF);
 		if (creator) DRAW.text(SdfFont.BOLD, T.t("Creator"), x + CW - 8 - DRAW.width(SdfFont.BOLD, T.t("Creator"), 7), y + 22, 7, 0xFFFF9F4A);
+		if (dev.fgf.social.Progress.betaOf(card.getProfile().name())) {
+			float bx = x + CW - 8 - dev.fgf.social.Badge.PILL_W, by = y + (creator ? 30 : 20);
+			dev.fgf.social.Badge.pill(DRAW, bx, by, dev.fgf.social.Badge.PILL_H);
+			tip |= mx >= bx && mx < bx + dev.fgf.social.Badge.PILL_W && my >= by && my < by + dev.fgf.social.Badge.PILL_H;
+		}
 		for (int i = 0; i < Math.min(creator ? 5 : 6, tiers.size()); i++) DRAW.text(SdfFont.TEXT, tiers.get(i), x + 8, y + 38 + i * 10, 7.5f, Theme.TEXT);
 		String[] list = actions();
 		for (int i = 0; i < list.length; i++) {
@@ -201,7 +222,10 @@ final class ChatPlayers {
 			return false;
 		}
 		int i = first + (int) ((my - top() - 18) / ROW);
-		if (i >= 0 && i < shown.size()) card = card == shown.get(i) ? null : shown.get(i);
+		if (i >= 0 && i < shown.size()) {
+			card = card == shown.get(i) ? null : shown.get(i);
+			if (card != null) dev.fgf.social.Progress.look(card.getProfile().name());
+		}
 		return false;
 	}
 }

@@ -39,8 +39,8 @@ public final class ShaderLook extends Module {
 			reach = num("light_reach", "Size of the corner shade", 100, 40, 200, 10, "%"), rays = num("rays", "Sun rays", 100, 0, 200, 10, "%"),
 			length = num("ray_length", "Length of the sun rays", 100, 30, 150, 10, "%"), bright = num("bright", "Brighter towards the sun", 100, 0, 200, 10, "%"),
 			glow = num("glow", "Glow of bright things", 30, 0, 200, 10, "%"), flare = num("flare", "Lens flare of the sun", 100, 0, 200, 10, "%"),
-			size = num("flare_size", "Size of the lens flare", 100, 40, 200, 10, "%"), ring = num("halo", "Rainbow ring", 100, 0, 200, 10, "%"),
-			discs = num("discs", "Coloured light spots", 100, 0, 200, 10, "%"), star = num("star", "Rays around the sun", 100, 0, 200, 10, "%");
+			size = num("flare_size", "Size of the lens flare", 100, 40, 200, 10, "%"), ring = num("halo", "Rainbow ring", 35, 0, 200, 5, "%"),
+			discs = num("discs", "Coloured light spots", 50, 0, 200, 10, "%"), star = num("star", "Rays around the sun", 100, 0, 200, 10, "%");
 	private final Setting.Choice colour = choice("sun_colour", "Colour of the sunlight", 0, "Warm", "White", "Golden", "Cool");
 	private final Matrix4f screen = new Matrix4f(), world = new Matrix4f();
 	private Scene.Target copy;
@@ -52,8 +52,12 @@ public final class ShaderLook extends Module {
 	public ShaderLook() {
 		super("shader_look", "Shader look", Category.SKY, Cost.HIGH, Risk.SAFE, false, "Looks more like with a shader pack: moving waves on water, soft shading in corners, glow, sun rays, a lens flare and a brighter picture when you look into the sun. Costs frames. Off while a shader pack is active.");
 		module = this;
-		WorldRenderEvents.BEFORE_TRANSLUCENT.register(ctx -> keep());
-		WorldRenderEvents.END_MAIN.register(ctx -> draw());
+		WorldRenderEvents.BEFORE_TRANSLUCENT.register(ctx -> {
+			if (!dev.fgf.cars.Mirror.drawing()) keep();
+		});
+		WorldRenderEvents.END_MAIN.register(ctx -> {
+			if (!dev.fgf.cars.Mirror.drawing()) draw();
+		});
 	}
 
 	public static boolean compiles() {
@@ -86,6 +90,7 @@ public final class ShaderLook extends Module {
 		var mc = Minecraft.getInstance();
 		if (!on() || mc.level == null || Skies.shaderPack.getAsBoolean()) return;
 		if (Ground.view() == null) Ground.tick();
+		Ground.frame();
 		if (Ground.view() == null || solidView == null) return;
 		var target = mc.getMainRenderTarget();
 		if (copy == null || copy.width != target.width || copy.height != target.height) {

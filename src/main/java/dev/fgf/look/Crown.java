@@ -49,7 +49,7 @@ import java.util.Random;
 public final class Crown extends Module {
 	public static final String ID = "midnight_crown";
 	public static final float ZERO = 22, END = 48, FAR = 58, HIGH = 32, ROUND = 27;
-	private static final int GOLD = 0xFFFFCB73, WARM = 0xFFFFF0CF, ROSE = 0xFFFF6F8E, SKY = 0xFF79D8FF, VIOLET = 0xFFA493FF, MINT = 0xFF86F0B6;
+	private static final int GOLD = 0xFFFFCB73, WARM = 0xFFFFF0CF, ROSE = 0xFFFF6F8E, SKY = 0xFF79D8FF, VIOLET = 0xFF6FDDFF, MINT = 0xFF86F0B6;
 	private static final RenderPipeline NIGHT = RenderPipeline.builder().withLocation(FgfClient.id("pipeline/crown")).withVertexShader(FgfClient.id("core/scene")).withFragmentShader(FgfClient.id("core/crown"))
 			.withUniform("FgfScene", UniformType.UNIFORM_BUFFER).withSampler("Depth").withBlend(new BlendFunction(SourceFactor.DST_COLOR, DestFactor.ZERO)).withCull(false).withDepthWrite(false)
 			.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST).withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).build();

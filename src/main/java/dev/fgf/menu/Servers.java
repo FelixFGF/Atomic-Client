@@ -118,7 +118,7 @@ public final class Servers {
 			address.setLength(0);
 		}
 		boolean enter = u.line(Ui.id("server-direct", 0), direct, T.t("Join an address directly"), x + w - 390, y, 180, 22);
-		if ((u.button("server-direct", T.t("Join"), x + w - 204, y, 74, 22, true) || enter) && !direct.toString().isBlank() && ServerAddress.isValidAddress(direct.toString().strip()))
+		if ((u.button("server-direct-join", T.t("Join"), x + w - 204, y, 74, 22, true) || enter) && !direct.toString().isBlank() && ServerAddress.isValidAddress(direct.toString().strip()))
 			join(menu, new ServerData(direct.toString().strip(), direct.toString().strip(), ServerData.Type.OTHER));
 		float top = y + 58;
 		if (form) {

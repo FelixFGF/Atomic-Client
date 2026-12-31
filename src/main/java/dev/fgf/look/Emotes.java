@@ -31,13 +31,21 @@ public final class Emotes extends Module {
 	public static Emotes module;
 
 	private final KeyMapping key = FgfClient.key("emotes", GLFW.GLFW_KEY_G);
+	/** Joins the group emote of the player nearby; the hint on the screen names this key. */
+	private final KeyMapping join = FgfClient.key("join_emote", GLFW.GLFW_KEY_J);
+	private String joinable = "";
 	private final Setting.Choice orbit = choice("orbit", "Circles around cars", 0, "By season", "Nothing", "Atomic icons", "Ornaments", "Presents", "Snowflakes", "Notes");
 	private final Setting.Num bounce = num("bounce", "Bounce height", 0.55, 0, 1.4, 0.05, " blocks");
-	/** Both looks of every 3D model are shipped, each player picks what they like better. */
-	final Setting.Choice models = choice("models", "3D models look", 0, "Smooth", "Pixel");
+	/** Both looks of every 3D model are shipped. Everybody picks one for the own things, the others see them that way. */
+	final Setting.Choice models = choice("models", "Style of my 3D models", 0, "Pixel", "Smooth 3D"), others = choice("models_others", "3D models of other players", 0, "As they chose", "Always pixel", "Always smooth");
 
 	public static boolean pixel() {
-		return module != null && models().v == 1;
+		return module == null || models().v == 0;
+	}
+
+	/** How the things of another player are shown here, chosen = what this player set. */
+	static boolean pixel(boolean chosen) {
+		return module.others.v == 0 ? chosen : module.others.v == 1;
 	}
 
 	public static Setting.Choice models() {
@@ -46,7 +54,7 @@ public final class Emotes extends Module {
 
 	private final Setting.Choice tempo = choice("tempo", "Dances move on", 0, "Automatic", "Every beat", "Every second beat");
 	private final Setting.Bool ownPaint = bool("own_paint", "Own car colour", false);
-	private final Setting.Color paint = color("paint", "Car colour", 0xFF8876F2);
+	private final Setting.Color paint = color("paint", "Car colour", 0xFF2F8FE0);
 	private final Setting.Bool third = bool("third", "Show me from the front", true);
 	private CameraType before;
 
@@ -54,6 +62,14 @@ public final class Emotes extends Module {
 		super("emotes", "Emotes", Category.COSMETICS, Cost.LOW, Risk.SAFE, true, "Hold G for the wheel. Dances and bouncing cars follow the measured beat of Spotify. Walking ends an emote.");
 		group("Emotes");
 		module = this;
+		net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(FgfClient.id("join_hint"), (g, t) -> {
+			var mc = Minecraft.getInstance();
+			if (joinable.isEmpty() || mc.options.hideGui || mc.screen != null) return;
+			String text = dev.fgf.core.T.t("Press [%s] to join").formatted(join.getTranslatedKeyMessage().getString());
+			int w = mc.font.width(text) + 14, x = (g.guiWidth() - w) / 2, y = g.guiHeight() * 2 / 3;
+			g.fill(x, y, x + w, y + 16, 0xA0000000);
+			g.drawCenteredString(mc.font, text, g.guiWidth() / 2, y + 4, 0xFFFFFFFF);
+		});
 	}
 
 	int paint() {
@@ -80,24 +96,105 @@ public final class Emotes extends Module {
 	}
 
 	private static int rank(Emote e) {
-		int at = List.of("Ultimate", Showcase.GROUP, "Dances", "Show", "New Year", "Christmas", "Moods").indexOf(e.group);
-		return at >= 0 ? at : e.group.equals("Rides") ? 100 : 50;
+		int at = GROUPS.indexOf(e.group);
+		// inside a group the new ones stand in front
+		return 3 * (at >= 0 ? at : e.group.equals("Rides") ? 100 : 50) + (e.id.equals(FIRST) ? 0 : e.rarity.isEmpty() ? 2 : 1);
 	}
+
+	private static final String FIRST = "scuba";
+
+	/** Words the search also finds an emote by. */
+	static String words(Emote e) {
+		return e.id.equals("t_pose") ? "t pose tpose t-pose" : e.id.equals("squat_kicks") ? "russian dance russentanz hocke hocktanz squat kick" : e.id.equals("airplane") ? "plane flugzeug" : e.id.equals(FIRST) ? "scuba tauchen dive" : e.id.equals("twerk") ? "twerk booty butt shake po hintern wackeln arsch rear" : "";
+	}
+
+	private static final List<String> GROUPS = List.of("Ultimate", "Atomic", Showcase.GROUP, "Dances", "Together", "Gestures", "Victory", "Funny", "Dramatic", "Chill", "Troll", "Show", "New Year", "Christmas", "Moods");
+
+	/** What is on the wheel: the first emotes from the start, the new ones when they get a star. The big Atomic emote always. */
+	public static boolean starred(Emote e) {
+		return e.group.equals("Ultimate") || (e.rarity.isEmpty() || e.id.equals(FIRST)) != flips().contains(new com.google.gson.JsonPrimitive(e.id));
+	}
+
+	/** The emotes whose star is not as it was at the start. */
+	private static com.google.gson.JsonArray flips() {
+		return dev.fgf.core.Config.list("emote_flip");
+	}
+
+	private static com.google.gson.JsonArray holes() {
+		return dev.fgf.core.Config.list("emote_hole");
+	}
+
+	/** An emote the player took off the wheel: its place stays on the wheel, empty. */
+	public static boolean hole(Emote e) {
+		return !starred(e) && holes().contains(new com.google.gson.JsonPrimitive(e.id));
+	}
+
+	static void star(Emote e) {
+		if (e.group.equals("Ultimate")) return;
+		var id = new com.google.gson.JsonPrimitive(e.id);
+		if (!flips().remove(id)) flips().add(id);
+		// a place that was emptied by the player stays empty, it does not close up
+		if (starred(e)) holes().remove(id);
+		else holes().add(id);
+		dev.fgf.core.Config.save();
+		WHEEL.clear();
+	}
+
+	/** An emote was just claimed: it goes on the wheel, so it can be used at once. */
+	public static void got(String name) {
+		for (Emote e : ALL) if (e.name.equals(name) && !starred(e)) star(e);
+		rebuild();
+	}
+
+	public static List<Emote> wheel() {
+		if (WHEEL.isEmpty()) {
+			for (Emote e : choice()) if (starred(e) || hole(e)) WHEEL.add(e);
+			// the most asked for dance stands on the first page, right after the big one, until the player sorts the list
+			if (!sorted()) for (int i = WHEEL.size() - 1; i > 1; i--) if (WHEEL.get(i).id.equals(FIRST)) WHEEL.add(1, WHEEL.remove(i));
+		}
+		return WHEEL;
+	}
+
+	private static final List<Emote> WHEEL = new ArrayList<>();
 
 	/** The list is made again the next time it is asked for. */
 	public static void rebuild() {
 		CHOICE.clear();
+		WHEEL.clear();
 	}
 
-	/** Two emotes change places, in the list and on the wheel. All other places stay. */
+	/** Two emotes change places, in the list and on the wheel. All other places stay. One without a star takes over the star too. */
 	static void swap(Emote a, Emote b) {
+		if (hole(a)) { // an empty place takes the emote; the place it came from is empty then, if it was on the wheel
+			boolean was = starred(b);
+			if (!was) star(b);
+			if (!was) holes().remove(new com.google.gson.JsonPrimitive(a.id));
+			a = swapIn(a, b);
+			return;
+		}
+		if (starred(a) != starred(b)) {
+			star(a);
+			star(b);
+		}
 		var list = new ArrayList<>(choice());
 		java.util.Collections.swap(list, list.indexOf(a), list.indexOf(b));
 		var order = dev.fgf.core.Config.list("emote_order");
 		while (!order.isEmpty()) order.remove(0);
 		list.forEach(e -> order.add(e.id));
 		dev.fgf.core.Config.save();
-		CHOICE.clear();
+		rebuild();
+	}
+
+	/** Changes the places of two emotes in the list and keeps the order. */
+	private static Emote swapIn(Emote a, Emote b) {
+		var list = new ArrayList<>(choice());
+		java.util.Collections.swap(list, list.indexOf(a), list.indexOf(b));
+		var order = dev.fgf.core.Config.list("emote_order");
+		while (!order.isEmpty()) order.remove(0);
+		list.forEach(e -> order.add(e.id));
+		dev.fgf.core.Config.save();
+		rebuild();
+		return a;
 	}
 
 	static boolean sorted() {
@@ -109,7 +206,7 @@ public final class Emotes extends Module {
 		var order = dev.fgf.core.Config.list("emote_order");
 		while (!order.isEmpty()) order.remove(0);
 		dev.fgf.core.Config.save();
-		CHOICE.clear();
+		rebuild();
 	}
 
 	private static final List<Emote> CHOICE = new ArrayList<>();
@@ -121,12 +218,35 @@ public final class Emotes extends Module {
 		Emote e = get(id);
 		if (e == null || mc.player == null || !module.on()) return;
 		var reward = dev.fgf.social.Progress.emoteFor(e.name);
-		if (locked(e)) { // a dance of the Atomic Journey, not claimed yet
-			dev.fgf.ui.Toasts.info(dev.fgf.core.T.t("Atomic Journey tier") + " " + reward.tier() + ": " + dev.fgf.core.T.t(e.name));
+		if (locked(e)) { // a dance of the Atomic Pass, not claimed yet
+			dev.fgf.ui.Toasts.info(dev.fgf.core.T.t("Atomic Pass tier") + " " + reward.tier() + ": " + dev.fgf.core.T.t(e.name));
 			return;
 		}
+		begin(e, System.nanoTime());
+		Group.meet(id);
+	}
+
+	/** Can others come into this emote? Not into one that moves on, a vehicle or the big scenes. */
+	public static boolean shared(String id) {
+		Emote e = get(id);
+		return links(id) && !e.group.equals("Ultimate") && !id.equals(Crown.ID);
+	}
+
+	/** Into the emote of another player, at the time it is at. Also one that is still locked here: that player has it. */
+	public static void join(java.util.UUID lead, int seat, String id, long since) {
+		if (!module.on() || Minecraft.getInstance().player == null || !shared(id)) return;
+		begin(get(id), since);
+		Wear.own.lead = lead;
+		Wear.own.seat = seat;
+		Group.faceLead(lead);
+	}
+
+	private static void begin(Emote e, long since) {
+		var mc = Minecraft.getInstance();
+		String id = e.id;
 		Wear.own.emote = id;
-		Wear.own.since = System.nanoTime();
+		Wear.own.lead = null;
+		Wear.own.since = since;
 		Wear.own.yaw = mc.player.getYRot();
 		if (module.before == null) module.before = mc.options.getCameraType();
 		if (id.equals(Finale.ID)) Finale.begin();
@@ -145,7 +265,7 @@ public final class Emotes extends Module {
 	/** The New Year event plays for everybody, also with the emotes switched off. Being there unlocks it for good. */
 	public static void live() {
 		dev.fgf.social.Progress.earn("emote." + NEW_YEAR);
-		CHOICE.clear();
+		rebuild();
 		boolean on = module.on();
 		if (!on) module.setEnabled(true);
 		midnight = true;
@@ -159,6 +279,7 @@ public final class Emotes extends Module {
 	public static void stop() {
 		Finale.end();
 		Wear.own.emote = "";
+		Wear.own.lead = null;
 		if (module.before != null) Minecraft.getInstance().options.setCameraType(module.before);
 		module.before = null;
 		if (module.offAfter) {
@@ -181,8 +302,21 @@ public final class Emotes extends Module {
 			return;
 		}
 		if (mc.screen == null && key.isDown()) mc.setScreen(new EmoteWheel(key));
+		joinable = "";
+		if (Wear.own.emote.isEmpty() && mc.level != null) for (var other : mc.level.players()) {
+			Outfit o = other == mc.player ? null : Wear.of(other);
+			if (o != null && other.distanceToSqr(mc.player) < 10 * 10 && (o.emote.startsWith("circle_") || Group.pair(o.emote))) joinable = o.emote;
+		}
+		while (join.consumeClick()) if (!joinable.isEmpty() && mc.screen == null) play(joinable); // meet() takes their clock and turns to them
 		Emote e = get(Wear.own.emote);
 		if (e == null) return;
+		if (Wear.own.lead != null) { // the circle ends with the one who invited
+			Outfit lead = Wear.OTHERS.get(Wear.own.lead);
+			if (lead == null || !lead.emote.equals(e.id)) {
+				stop();
+				return;
+			}
+		}
 		var p = mc.player;
 		boolean moved = p.input.keyPresses.forward() || p.input.keyPresses.backward() || p.input.keyPresses.left() || p.input.keyPresses.right() || p.input.keyPresses.jump();
 		if (p.hurtTime > 0 || !p.isAlive() || p.isPassenger() || p.isInWater() || p.isSleeping() || p.input.keyPresses.shift() || p.swinging || moved && !e.mobile
@@ -212,15 +346,24 @@ public final class Emotes extends Module {
 	public static final class Move {
 		public final float t, frac, hop, sway, hit;
 		public final double pos;
+		/** 1 = full, falling to 0 while an emote that was just stopped fades out. */
+		public float out = 1;
 		public final boolean music;
 		/** Trick on the skateboard: 0..1, 0 = none, and which one. Set by the jump of the player. */
 		public float flip;
+		/** The real walk of the player this frame, for emotes you can walk with. */
+		public float walkPos, walkSpeed;
 		public int trick;
 
 		Move(float t) {
-			this.t = t;
+			this(t, Double.NaN);
+		}
+
+		/** at = a fixed place in the beats, for pictures and tests; NaN = the real music. */
+		Move(float t, double at) {
+			this.t = Math.max(0, t); // a group emote may be started a moment before its common time
 			music = Beat.steady();
-			double p = Beat.dance(); // runs on without jumps when the beat gets lost or the song changes
+			double p = Double.isNaN(at) ? Beat.dance() : at; // runs on without jumps when the beat gets lost or the song changes
 			pos = p;
 			frac = (float) (p - Math.floor(p));
 			float up = (float) Math.sin(Math.PI * frac);
@@ -241,6 +384,10 @@ public final class Emotes extends Module {
 
 	public abstract static class Emote {
 		public final String id, name, group;
+		/** Common, Rare, Epic or Legendary for the new emotes, empty for the first ones. */
+		public String rarity = "";
+		/** Free to use, not part of the Atomic Pass. */
+		public boolean free;
 		float camera = 1, length;
 		boolean mobile;
 
@@ -259,6 +406,22 @@ public final class Emotes extends Module {
 
 		void props(PoseStack p, SubmitNodeCollector out, int light, Move v, Outfit o) {
 		}
+	}
+
+	interface Walk {
+		void set(PlayerModel m, Move v, float phase, float speed);
+	}
+
+	/** An emote you can walk with: mobile, the legs get the real walk phase and speed (0 = standing still). */
+	private static void walker(String id, String name, String group, boolean free, Walk w, Body body) {
+		Emote e = make(id, name, group, 0, (m, v) -> w.set(m, v, v.walkPos * 0.6662f, Math.min(1, v.walkSpeed * 3)), body, null);
+		e.mobile = true;
+		e.free = free;
+	}
+
+	static float smoothstep(float x) {
+		x = Mth.clamp(x, 0, 1);
+		return x * x * (3 - 2 * x);
 	}
 
 	static void arm(ModelPart a, float x, float y, float z) {
@@ -626,6 +789,120 @@ public final class Emotes extends Module {
 		});
 		board.mobile = true;
 
+		// walk with it: arms stretched forward, one leg drags, the legs follow the real speed
+		Emote zombie = make("zombie_walk", "Zombie walk", mood, 0, (m, v) -> {
+			float p = v.walkPos * 0.6662f, k = Math.min(1, v.walkSpeed * 3), bob = 0.05f * Mth.sin(v.t * 2.2f);
+			arm(m.rightArm, -1.5f + bob, -0.08f, 0.06f);
+			arm(m.leftArm, -1.42f - bob, 0.08f, -0.06f);
+			m.rightLeg.xRot = Mth.cos(p) * 0.9f * k;
+			m.leftLeg.xRot = (0.3f - 0.25f * Mth.cos(p)) * k; // short, stiff, dragged behind
+			m.leftLeg.yRot = 0.12f * k;
+			m.head.zRot = 0.22f;
+			m.head.xRot = 0.18f;
+		}, (p, v) -> p.mulPose(Axis.XP.rotationDegrees(6 * Math.min(1, v.walkSpeed * 3))), null);
+		zombie.mobile = true;
+		// stiff, arms straight out, hovering a little and turning slowly
+		Emote tpose = make("t_pose", "T pose", mood, 0, (m, v) -> {
+			arm(m.rightArm, 0, 0, Mth.HALF_PI);
+			arm(m.leftArm, 0, 0, -Mth.HALF_PI);
+			m.rightLeg.setRotation(0, 0, 0.03f);
+			m.leftLeg.setRotation(0, 0, -0.03f);
+		}, (p, v) -> {
+			p.translate(0, 0.14f + 0.04f * Mth.sin(v.t * 1.6f), 0);
+			p.mulPose(Axis.YP.rotationDegrees(v.t * 25));
+		}, null);
+		tpose.mobile = true;
+		tpose.free = true;
+
+		// more emotes to walk with: the legs follow the real walk, standing still they have an own idle
+		walker("squat_kicks", "Squat kicks", mood, true, (m, v, p, k) -> {
+			float ph = k > 0.1f ? p : v.t * 5.5f, kick = Math.max(0, Mth.sin(ph)), other = Math.max(0, -Mth.sin(ph));
+			m.rightLeg.setRotation(-1.2f - 0.45f * kick, 0.25f * kick, 0.1f);
+			m.leftLeg.setRotation(-1.2f - 0.45f * other, -0.25f * other, -0.1f);
+			arm(m.rightArm, -0.85f, -0.75f, 0);
+			arm(m.leftArm, -0.85f, 0.75f, 0);
+			m.head.xRot = 0.1f;
+		}, (pose, v) -> pose.translate(0, -0.34f - 0.03f * Mth.sin(v.t * 11), 0));
+		walker("robot", "Robot", mood, false, (m, v, p, k) -> {
+			float s = Math.round(Mth.sin(k > 0.1f ? p : v.t * 2.2f) * 2) / 2f;
+			m.rightLeg.xRot = s * 0.7f * Math.max(0.3f, k);
+			m.leftLeg.xRot = -s * 0.7f * Math.max(0.3f, k);
+			arm(m.rightArm, -1.57f, 0, 0.1f + 0.1f * s);
+			arm(m.leftArm, -1.57f + 0.5f * Math.round(Mth.sin(v.t * 1.4f)), 0, -0.1f);
+			m.head.yRot = 0.5f * Math.round(Mth.sin(v.t * 0.9f));
+		}, null);
+		walker("moonwalk", "Moonwalk", mood, false, (m, v, p, k) -> {
+			float g = 0.4f * Mth.cos(k > 0.1f ? p : v.t * 3);
+			m.rightLeg.setRotation(g, 0, 0);
+			m.leftLeg.setRotation(-g, 0, 0);
+			arm(m.rightArm, -0.35f, 0, 0.15f);
+			arm(m.leftArm, -2.2f, 0.2f, -0.2f);
+			m.head.xRot = -0.1f;
+		}, (pose, v) -> pose.mulPose(Axis.XP.rotationDegrees(-9)));
+		walker("sneaky_thief", "Sneaky thief", mood, false, (m, v, p, k) -> {
+			float g = 0.5f * Mth.cos(k > 0.1f ? p : v.t * 1.2f) * Math.max(0.4f, k);
+			m.rightLeg.setRotation(-0.5f + g, 0, 0);
+			m.leftLeg.setRotation(-0.5f - g, 0, 0);
+			arm(m.rightArm, -1.2f, -0.3f, 0);
+			arm(m.leftArm, -1.2f, 0.3f, 0);
+			m.head.yRot = 0.7f * Mth.sin(v.t * 1.5f);
+		}, (pose, v) -> {
+			pose.translate(0, -0.2f, 0);
+			pose.mulPose(Axis.XP.rotationDegrees(24));
+		});
+		walker("crab_walk", "Crab walk", mood, false, (m, v, p, k) -> {
+			float g = 0.3f + 0.25f * Mth.cos(k > 0.1f ? p : v.t * 3) * Math.max(0.5f, k);
+			m.rightLeg.setRotation(0, 0, g);
+			m.leftLeg.setRotation(0, 0, -g);
+			float claw = 0.25f * Mth.sin(v.t * 6);
+			arm(m.rightArm, -1.3f, -0.4f, 0.5f + claw);
+			arm(m.leftArm, -1.3f, 0.4f, -0.5f - claw);
+		}, (pose, v) -> pose.translate(0, -0.25f, 0));
+		walker("chicken", "Chicken", mood, false, (m, v, p, k) -> {
+			float g = 0.8f * Mth.cos(k > 0.1f ? p * 1.5f : v.t * 6);
+			m.rightLeg.xRot = g * Math.max(0.5f, k);
+			m.leftLeg.xRot = -g * Math.max(0.5f, k);
+			float flap = 0.5f * Mth.sin(v.t * 11);
+			arm(m.rightArm, 0, 0, 0.9f + flap);
+			arm(m.leftArm, 0, 0, -0.9f - flap);
+			m.head.z = -1.5f * Mth.sin(v.t * 6);
+		}, null);
+		walker("airplane", "Airplane arms", mood, true, (m, v, p, k) -> {
+			float g = 0.9f * Mth.cos(p) * k;
+			m.rightLeg.xRot = g;
+			m.leftLeg.xRot = -g;
+			arm(m.rightArm, 0, 0, 1.35f);
+			arm(m.leftArm, 0, 0, -1.35f);
+		}, (pose, v) -> pose.mulPose(Axis.ZP.rotationDegrees(9 * Mth.sin(v.t * 0.9f))));
+		walker("drunk", "Drunk", mood, false, (m, v, p, k) -> {
+			float g = 0.7f * Mth.cos(p) * k + 0.15f * Mth.sin(v.t * 2.1f);
+			m.rightLeg.xRot = g;
+			m.leftLeg.xRot = -g;
+			arm(m.rightArm, 0.3f * Mth.sin(v.t * 1.7f), 0, 0.25f + 0.2f * Mth.sin(v.t * 1.3f));
+			arm(m.leftArm, -0.3f * Mth.sin(v.t * 1.9f), 0, -0.25f - 0.2f * Mth.sin(v.t * 1.1f));
+			m.head.zRot = 0.3f * Mth.sin(v.t * 1.3f);
+			m.head.xRot = 0.15f;
+		}, (pose, v) -> pose.mulPose(Axis.ZP.rotationDegrees(6 * Mth.sin(v.t * 1.3f))));
+		walker("marching", "Marching", mood, false, (m, v, p, k) -> {
+			float g = 1.0f * Mth.cos(k > 0.1f ? p : v.t * 4.5f);
+			m.rightLeg.xRot = g;
+			m.leftLeg.xRot = -g;
+			arm(m.rightArm, -g * 0.9f, 0, 0.05f);
+			arm(m.leftArm, g * 0.9f, 0, -0.05f);
+		}, null);
+
+		// takes the own head off, holds it under the arm for a while and puts it back (the head part itself moves, no extra model)
+		make("head_off", "Head off", mood, 11, (m, v) -> {
+			float c = v.t % 11, reach = smoothstep(c / 1.1f) * (1 - smoothstep((c - 9.8f) / 1.1f)), lift = smoothstep((c - 1.1f) / 0.9f) * (1 - smoothstep((c - 9f) / 0.9f)), hold = smoothstep((c - 2f) / 1.3f) * (1 - smoothstep((c - 7.7f) / 1.3f));
+			m.head.x = -7.5f * hold;
+			m.head.y = Mth.lerp(hold, -5 * lift, 10.5f);
+			m.head.z = -1.2f * hold;
+			m.head.yRot = 0.5f * hold * Mth.sin(v.t * 1.3f);
+			m.head.zRot = 0.25f * hold;
+			arm(m.rightArm, -2.7f * reach * (1 - hold) - 0.25f * hold, 0, 0.3f * reach * (1 - hold) + 0.35f * hold);
+			arm(m.leftArm, -2.7f * reach * (1 - hold) + hold * (-0.4f + 0.3f * Mth.sin(v.t * 1.7f)), 0, -0.3f * reach * (1 - hold));
+		}, null, null);
+
 		make("wave", "Wave", mood, 4, (m, v) -> {
 			arm(m.rightArm, -2.9f, 0, 0.25f + 0.45f * Mth.sin(v.t * 9));
 			m.head.zRot = 0.08f;
@@ -720,5 +997,7 @@ public final class Emotes extends Module {
 			p.mulPose(Axis.XP.rotationDegrees(90 * v.in(0.5f)));
 		}, null);
 		More.add();
+		Fresh.add();
+		Group.add();
 	}
 }

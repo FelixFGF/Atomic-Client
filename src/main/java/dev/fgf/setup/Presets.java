@@ -1,15 +1,21 @@
 package dev.fgf.setup;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.fgf.core.Config;
 import dev.fgf.core.Module;
 import dev.fgf.core.Modules;
 import dev.fgf.core.Setting;
-import dev.fgf.ui.Season;
+import dev.fgf.hud.HudModule;
 import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.server.level.ParticleStatus;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -22,45 +28,93 @@ public final class Presets {
 	public static final Preset[] ALL = {
 			new Preset("PvP", "performance", "Clear view, keystrokes, clicks and totem count. No sky, weather or effects."),
 			new Preset("Max FPS", "general", "Every effect off and the game options at their fastest values."),
-			new Preset("Pretty", "sky", "Sky, snow, reflections, lyrics and effects. Costs FPS."),
+			new Preset("Pretty", "sky", "The look of the client: ringed planet, wet ground, morning mist and the plasma hand. Costs FPS."),
 			new Preset("Minimal", "eye", "Only the FPS display. No fog. Everything else stays vanilla."),
 			new Preset("Own", "edit", "Keep what is set now and change it yourself."),
 	};
-	private static final Set<String> BASE = Set.of("interface", "flat_buttons", "menu", "adaptive", "hud_fps", "hotbar", "scoreboard", "player_list", "chat", "advancements", "items", "zoom", "pause_menu", "less", "particles", "totem_pop", "bar_life", "bar_food", "bar_armor", "bar_level", "bar_air", "hud_totem", "hud_effects", "no_fog"),
+	/** The one we recommend. */
+	public static final int PRETTY = 2;
+	private static final Set<String> BASE = Set.of("interface", "flat_buttons", "adaptive", "hud_fps", "hotbar", "scoreboard", "player_list", "chat", "advancements", "items", "zoom", "less", "particles", "totem_pop", "bar_life", "bar_food", "bar_armor", "bar_level", "bar_air", "hud_parts", "hud_totem", "hud_effects", "no_fog"),
 			PVP = Set.of("hud_ping", "hud_cps", "hud_keys", "hud_armor", "crosshair", "sprint", "hud_server", "warnings", "shulker_view", "redstone", "borderless", "calm_camera", "less", "particles", "crystals", "outline", "name_tags"),
-			PRETTY = Set.of("hud_ping", "hud_info", "hud_compass", "hud_clock", "hud_day", "now_playing", "visualizer", "sky", "weather", "reflections", "sky_lyrics", "music", "beat_fx", "emotes", "wings", "hat", "trail", "jump_rings", "hit_fx", "ambient", "aura", "feet", "waypoints", "hud_minimap", "arrival", "borderless", "midnight", "midnight_crown", "redstone", "cape", "warnings", "shulker_view", "freelook", "calm_camera", "less", "particles", "crystals", "outline", "name_tags", "block_edges"),
-			/** Not a question of look or speed. A preset must not cut the line to friends. */
-			KEEP = Set.of("midnight", "midnight_crown", "relay", "world_host", "discord", "badge", "tiers", "voice", "hey_atomic", "clips", "picture_upload");
+			MINIMAL = Set.of("interface", "flat_buttons", "hud_fps", "hud_effects", "hud_parts", "no_fog"),
+			/** Not a question of look or speed. A preset must not cut the line to friends, and which menus you see is your own choice. */
+			KEEP = Set.of("midnight", "midnight_crown", "relay", "world_host", "discord", "badge", "tiers", "voice", "hey_atomic", "clips", "picture_upload", "menu", "pause_menu", "item_lock"),
+			/** Pretty is a whole look. These say nothing about it and stay as they are, a preset never switches them. */
+			OWN = Set.of("borderless", "fake_fps", "bow_path", "hat", "cape"), // bow_path warns of server bans itself, hat and cape are the owner's own choice
+			/** Moved or hidden parts at the hotbar would end up in the wrong place when a preset swaps the bars. */
+			BARS = Set.of("bar_life", "bar_food", "bar_armor", "bar_level", "bar_air", "hud_totem", "hotbar", "hud_parts"), PLACES = Set.of("move_x", "move_y", "off_x", "off_y", "off_scale", "scale", "width", "height", "full", "x", "y", "anchor");
+	private static JsonObject pretty;
+	/** All modules before the first preset, and what they were right after the last one. */
+	private static JsonObject before, after;
 	/** How to bring back changed game options, newest last. */
 	private static final List<Runnable> UNDO = new ArrayList<>();
 
 	private Presets() {
 	}
 
+	/** Every value of the preset "Pretty" that differs from a fresh start, as a profile holds it. */
+	public static JsonObject pretty() {
+		if (pretty == null) try (var in = Presets.class.getResourceAsStream("/assets/atomic-client/presets/pretty.json")) {
+			pretty = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+		} catch (IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		return pretty;
+	}
+
 	private static boolean wants(int i, Module m) {
 		return switch (i) {
 			case 0 -> BASE.contains(m.id) || PVP.contains(m.id);
 			case 1 -> BASE.contains(m.id);
-			case 2 -> BASE.contains(m.id) || PRETTY.contains(m.id) || m.id.equals("snow_cover") && Season.date();
-			default -> m.id.equals("interface") || m.id.equals("flat_buttons") || m.id.equals("menu") || m.id.equals("hud_fps") || m.id.equals("hud_effects") || m.id.equals("no_fog");
+			case PRETTY -> pretty().get(m.id) instanceof JsonObject o && o.has("on") ? o.get("on").getAsBoolean() : m.defaultOn;
+			default -> MINIMAL.contains(m.id);
 		};
+	}
+
+	private static boolean leaves(int i, Module m) {
+		return m.fixed || KEEP.contains(m.id) || i == PRETTY && OWN.contains(m.id); // fixed modules only hold settings
 	}
 
 	/** Preset that fits exactly what is switched on now, -1 = own mix. */
 	public static int current() {
 		for (int i = 0; i < 4; i++) {
 			int k = i;
-			if (Modules.all().stream().allMatch(m -> m.fixed || KEEP.contains(m.id) || m.enabled() == wants(k, m))) return i; // fixed modules only hold settings
+			if (Modules.all().stream().allMatch(m -> leaves(k, m) || m.enabled() == wants(k, m))) return i;
 		}
 		return -1;
 	}
 
 	public static void apply(int i) {
 		if (i == 4) return;
+		JsonObject now = Config.snapshot().deepCopy();
+		if (before == null || !now.equals(after)) before = now; // several presets in a row are one step
 		for (Module m : Modules.all()) {
-			if (!KEEP.contains(m.id)) m.setEnabled(wants(i, m));
+			if (!leaves(i, m)) m.setEnabled(wants(i, m));
+			boolean bar = BARS.contains(m.id);
+			for (Setting s : m.settings) if (bar && (PLACES.contains(s.id) || s.id.matches(".*_(x|y|scale|show)")) || m instanceof HudModule && PLACES.contains(s.id)) s.reset();
 		}
 		if (i == 1) fast();
+		if (i == PRETTY) for (Module m : Modules.all()) {
+			if (!(pretty().get(m.id) instanceof JsonObject o)) continue;
+			for (Setting s : m.settings) {
+				if (s instanceof Setting.Key || s instanceof Setting.Text) continue;
+				if (o.has(s.id)) s.load(o.get(s.id));
+				else if (!KEEP.contains(m.id)) s.reset();
+			}
+		}
+		after = Config.snapshot().deepCopy();
+	}
+
+	/** True while back() has something to bring back. */
+	public static boolean canBack() {
+		return before != null;
+	}
+
+	/** Every module and game option as it was before the preset. */
+	public static void back() {
+		if (before != null) Config.apply(before);
+		before = after = null;
+		undo();
 	}
 
 	/** Changes a game option and remembers the old value. */

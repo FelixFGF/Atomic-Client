@@ -16,7 +16,10 @@ public final class Toasts {
 		String name;
 		/** What a click does, null for a plain message. */
 		Runnable act;
-		float x, y, w;
+		/** A clip toast: the picture, and what "Share" does. act is "Open". */
+		java.util.function.Supplier<com.mojang.blaze3d.textures.GpuTextureView> picture;
+		Runnable share;
+		float x, y, w, openX, shareX;
 
 		Toast(String icon, String text, int color) {
 			this.icon = icon;
@@ -60,9 +63,24 @@ public final class Toasts {
 		LIVE.getLast().act = act;
 	}
 
+	/** A saved clip: its picture, the text, "Open" (the key opens it too) and "Share". Client thread. */
+	public static void clip(String text, java.util.function.Supplier<com.mojang.blaze3d.textures.GpuTextureView> picture, Runnable open, Runnable share) {
+		show("check", text, Theme.GOOD);
+		Toast t = LIVE.getLast();
+		t.picture = picture;
+		t.act = open;
+		t.share = share;
+	}
+
 	/** A click at this place of the toast layer (540 high). True if it hit a message that asks for something. */
 	public static boolean click(float mx, float my) {
-		for (Toast t : LIVE) if (t.act != null && mx >= t.x && mx < t.x + t.w && my >= t.y && my < t.y + 22) return run(t);
+		for (Toast t : LIVE) {
+			if (t.picture != null) {
+				if (my >= t.y + 24 && my < t.y + 44 && mx >= t.shareX && mx < t.shareX + 44) return runShare(t);
+				if (my >= t.y + 24 && my < t.y + 44 && mx >= t.openX && mx < t.openX + 44) return run(t);
+			}
+			if (t.act != null && t.picture == null && mx >= t.x && mx < t.x + t.w && my >= t.y && my < t.y + 22) return run(t);
+		}
 		return false;
 	}
 
@@ -72,6 +90,12 @@ public final class Toasts {
 			run(LIVE.get(i));
 			return;
 		}
+	}
+
+	private static boolean runShare(Toast t) {
+		LIVE.remove(t);
+		t.share.run();
+		return true;
 	}
 
 	private static boolean run(Toast t) {
@@ -123,6 +147,30 @@ public final class Toasts {
 				d.text(SdfFont.TEXT, t.text, x + 49, yy + 20.5f, 9, Theme.MUTED);
 				d.alpha = before;
 				y += 40 * Anim.clamp01(in);
+				continue;
+			}
+			if (t.picture != null) {
+				String s = d.fit(SdfFont.TEXT, t.text, 9, 250);
+				float w = Math.max(d.width(SdfFont.TEXT, s, 9) + 104, 190), x = (width - w) / 2, yy = y - (1 - in) * 24, before = d.alpha;
+				t.x = x;
+				t.y = yy;
+				t.w = w;
+				t.openX = x + 84;
+				t.shareX = x + 134;
+				d.alpha = before * Anim.clamp01(in);
+				d.glow(x, yy + 2, w, 48, 11, 12, 0x66000010);
+				d.glass(x, yy, w, 48, 11, Theme.glass(0xD0));
+				d.rect(x + 5, yy + 5, 68, 38, 5, 0xFF101018);
+				var pic = t.picture.get();
+				if (pic != null) d.image(pic, x + 5, yy + 5, 68, 38, 5, 0xFFFFFFFF);
+				Icons.draw(d, t.icon, x + 82, yy + 6, 11, t.color);
+				d.text(SdfFont.TEXT, s, x + 96, yy + 6.2f, 9, Theme.TEXT);
+				d.rect(t.openX, yy + 24, 44, 18, 9, Theme.wash(0x30));
+				d.text(SdfFont.BOLD, dev.fgf.core.T.t("Open"), t.openX + 22 - d.width(SdfFont.BOLD, dev.fgf.core.T.t("Open"), 8.5f) / 2, yy + 28, 8.5f, Theme.TEXT);
+				d.rect(t.shareX, yy + 24, 44, 18, 9, Theme.accent);
+				d.text(SdfFont.BOLD, dev.fgf.core.T.t("Share"), t.shareX + 22 - d.width(SdfFont.BOLD, dev.fgf.core.T.t("Share"), 8.5f) / 2, yy + 28, 8.5f, Theme.TEXT);
+				d.alpha = before;
+				y += 52 * Anim.clamp01(in);
 				continue;
 			}
 			String s = d.fit(SdfFont.TEXT, t.text, 9, 360);

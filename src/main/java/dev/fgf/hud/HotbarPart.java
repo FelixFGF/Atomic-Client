@@ -22,11 +22,19 @@ final class HotbarPart extends HudModule {
 
 	@Override
 	public float scale() {
-		return 1;
+		return (offhand ? Vanilla.hotbar.offScale : Vanilla.hotbar.scale).f();
 	}
 
 	@Override
 	public void scaleBy(double d) {
+		var s = offhand ? Vanilla.hotbar.offScale : Vanilla.hotbar.scale;
+		s.set(s.v + d);
+	}
+
+	@Override
+	void resetPlace() {
+		var b = Vanilla.hotbar;
+		for (var s : offhand ? new dev.fgf.core.Setting[]{b.offX, b.offY, b.offScale} : new dev.fgf.core.Setting[]{b.moveX, b.moveY, b.scale}) s.reset();
 	}
 
 	@Override
@@ -55,13 +63,13 @@ final class HotbarPart extends HudModule {
 		float k = unit(vh);
 		w = (offhand ? 22 : 182) * k;
 		h = 22 * k;
-		x.v = Math.clamp(gameLeft(vw / k) * k / Math.max(1, vw - w), 0, 1);
-		y.v = Math.clamp(gameTop(vh / k) * k / Math.max(1, vh - h), 0, 1);
+		x.v = Math.clamp(gameLeft(vw / k) * k / Math.max(1, vw - w * scale()), 0, 1);
+		y.v = Math.clamp(gameTop(vh / k) * k / Math.max(1, vh - h * scale()), 0, 1);
 	}
 
 	@Override
 	void store(float vw, float vh) {
-		float k = unit(vh), dx = (float) x.v * (vw - w) / k - gameLeft(vw / k), dy = (float) y.v * (vh - h) / k - gameTop(vh / k);
+		float k = unit(vh), dx = (float) x.v * (vw - w * scale()) / k - gameLeft(vw / k), dy = (float) y.v * (vh - h * scale()) / k - gameTop(vh / k);
 		if (Math.abs(dx) < 0.01f && Math.abs(dy) < 0.01f) return;
 		var bar = Vanilla.hotbar;
 		var mx = offhand ? bar.offX : bar.moveX;

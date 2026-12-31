@@ -25,6 +25,19 @@ public final class Cloak {
 	private float rest, time, part;
 	private boolean placed;
 
+	/** Distance to the neighbour beside and to the one across, for every row. */
+	private static final float[] SIDE = new float[ROWS], ACROSS = new float[ROWS];
+
+	static {
+		for (int r = 0; r < ROWS; r++) {
+			SIDE[r] = wide(r);
+			ACROSS[r] = Mth.sqrt(DOWN * DOWN + SIDE[r] * SIDE[r]) * 1.02f;
+		}
+	}
+
+	/** How often a step brings the points to their distances. Half of it is enough for a cape far away. */
+	public int rounds = 8;
+
 	private static float wide(int row) {
 		return 2 * Mth.lerp((float) row / (ROWS - 1), TOP, LOW) / (COLS - 1);
 	}
@@ -132,15 +145,15 @@ public final class Cloak {
 			p[i + 1] = q[i + 1] = v.y;
 			p[i + 2] = q[i + 2] = v.z;
 		}
-		for (int n = 0; n < 8; n++) {
+		for (int n = 0; n < rounds; n++) {
 			for (int r = 1; r < ROWS; r++) for (int c = 0; c < COLS; c++) {
 				pull(r, c, r - 1, c, DOWN, 1, 0.8f);
-				if (c > 0) pull(r, c, r, c - 1, wide(r) * 1.05f, 0.9f, 0.05f); // gives way sideways, so it folds instead of standing like a board
-				if (c > 0) pull(r, c, r - 1, c - 1, Mth.sqrt(DOWN * DOWN + wide(r) * wide(r)) * 1.02f, 0.5f, 0.02f);
-				if (c < COLS - 1) pull(r, c, r - 1, c + 1, Mth.sqrt(DOWN * DOWN + wide(r) * wide(r)) * 1.02f, 0.5f, 0.02f);
+				if (c > 0) pull(r, c, r, c - 1, SIDE[r] * 1.05f, 0.9f, 0.05f); // gives way sideways, so it folds instead of standing like a board
+				if (c > 0) pull(r, c, r - 1, c - 1, ACROSS[r], 0.5f, 0.02f);
+				if (c < COLS - 1) pull(r, c, r - 1, c + 1, ACROSS[r], 0.5f, 0.02f);
 				if (r > 1) pull(r, c, r - 2, c, 2 * DOWN, 0, 0.30f); // does not fold sharply
 				if (r > 3) pull(r, c, r - 4, c, 4 * DOWN, 0, 0.22f); // and does not roll up
-				if (c > 1) pull(r, c, r, c - 2, 2 * wide(r), 0, 0.03f);
+				if (c > 1) pull(r, c, r, c - 2, 2 * SIDE[r], 0, 0.03f);
 			}
 			if (n % 2 == 1) for (int i = COLS * 3; i < N * 3; i += 3) body(i, rightLeg, leftLeg);
 		}

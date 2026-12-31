@@ -46,6 +46,14 @@ public class Draw {
 	private float minX, minY, maxX, maxY;
 	private boolean glass;
 	private GpuTextureView image;
+	/** Own screens cut their corners in steps, HUD parts keep the radius the player chose. */
+	public boolean stepped;
+
+	/** Dots and knobs stay round, everything else gets the cut corners. */
+	private float corner(float w, float h, float r) {
+		float small = Math.min(w, h);
+		return !stepped || r <= 0 || r >= small / 2 - 0.05f && Math.max(w, h) < small * 2.5f ? r : Math.max(Theme.step(r), -small / 4);
+	}
 
 	public Draw begin(GuiGraphics graphics) {
 		g = graphics;
@@ -107,7 +115,7 @@ public class Draw {
 	public void imagePart(GpuTextureView texture, float x, float y, float w, float h, float r, int tint, float u0, float v0, float u1, float v1) {
 		if (image != null && image != texture) flush();
 		image = texture;
-		int size = pack(w / 2, h / 2), prm = pack(r, 1), c = color(tint);
+		int size = pack(w / 2, h / 2), prm = pack(corner(w, h, r), 1), c = color(tint);
 		// the corners carry texture coordinates, the shader gets the box position from them and UV1/UV2
 		need(4);
 		vertex(x, y, u0, v0, c, size, prm, PART);
@@ -142,7 +150,7 @@ public class Draw {
 	private void box(float x, float y, float w, float h, float r, float p, float grow, int kind, int c0, int c1, int c2, int c3) {
 		if (w <= 0 || h <= 0 || alpha <= 0.002f) return;
 		float hw = w / 2, hh = h / 2, cx = x + hw, cy = y + hh, e = grow + 0.75f;
-		int size = pack(hw, hh), prm = pack(r, p);
+		int size = pack(hw, hh), prm = pack(corner(w, h, r), p);
 		need(4);
 		vertex(x - e, y - e, -hw - e, -hh - e, color(c0), size, prm, kind);
 		vertex(x - e, y + h + e, -hw - e, hh + e, color(c1), size, prm, kind);

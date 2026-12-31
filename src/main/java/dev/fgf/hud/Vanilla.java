@@ -42,12 +42,18 @@ public final class Vanilla {
 		HudElementRegistry.replaceElement(VanillaHudElements.HOTBAR, old -> (g, t) -> {
 			if (hotbar.on() && hotbar.look.v != 3 && Minecraft.getInstance().gameMode != null && Minecraft.getInstance().gameMode.getPlayerMode() != GameType.SPECTATOR) hotbar.render(g, t);
 			else if (hotbar.on()) {
+				float k = hotbar.scale.f(), bx = g.guiWidth() / 2f - 91, by = g.guiHeight() - 22;
 				g.pose().pushMatrix();
-				g.pose().translate(hotbar.moveX.f(), hotbar.moveY.f());
+				g.pose().translate(hotbar.moveX.f() + bx, hotbar.moveY.f() + by);
+				g.pose().scale(k, k);
+				g.pose().translate(-bx, -by);
 				old.render(g, t);
 				g.pose().popMatrix();
 			} else old.render(g, t);
 		});
+		part(VanillaHudElements.MOUNT_HEALTH, Places.MOUNT);
+		part(VanillaHudElements.HELD_ITEM_TOOLTIP, Places.ITEM);
+		part(VanillaHudElements.OVERLAY_MESSAGE, Places.ACTION);
 		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, old -> (g, t) -> {
 			if (crosshair.on() && crosshair.shape.v != 0) crosshair.render(g);
 			else old.render(g, t);
@@ -57,6 +63,40 @@ public final class Vanilla {
 			Module own = Modules.get("hud_effects");
 			if (own == null || !own.on()) old.render(g, t);
 		});
+	}
+
+	/** A part of the game's HUD that only moves, grows or hides. */
+	private static void part(net.minecraft.resources.Identifier element, int kind) {
+		HudElementRegistry.replaceElement(element, old -> (g, t) -> {
+			var place = Places.self == null || !Places.self.on() ? null : Places.of(kind);
+			if (place == null) old.render(g, t);
+			else if (place.begin(g)) {
+				old.render(g, t);
+				place.end(g);
+			}
+		});
+	}
+
+	/** The slot of the other hand when the classic hotbar draws it: cancels the size of the bar, adds its own place and size. The caller pops. */
+	public static void offhandBegin(GuiGraphics g) {
+		var pose = g.pose();
+		pose.pushMatrix();
+		var h = hotbar;
+		var mc = Minecraft.getInstance();
+		if (h == null || !h.on() || mc.player == null) return;
+		float bs = h.scale.f(), os = h.offScale.f(), bx = g.guiWidth() / 2f - 91, by = g.guiHeight() - 22;
+		if (bs != 1) {
+			pose.translate(bx, by);
+			pose.scale(1 / bs, 1 / bs);
+			pose.translate(-bx, -by);
+		}
+		pose.translate(h.offX.f(), h.offY.f());
+		if (os != 1) {
+			float ax = mc.player.getMainArm() == HumanoidArm.RIGHT ? bx - 29 : bx + 182, ay = g.guiHeight() - 23;
+			pose.translate(ax, ay);
+			pose.scale(os, os);
+			pose.translate(-ax, -ay);
+		}
 	}
 
 	public static final class Panel extends Module {
@@ -131,6 +171,7 @@ public final class Vanilla {
 		/** Set in the HUD editor. The offhand moves along with the hotbar and can go its own way on top of that. */
 		final Setting.Num moveX = num("move_x", "Move sideways", 0, -600, 600, 1, ""), moveY = num("move_y", "Move up and down", 0, -600, 0, 1, ""),
 				offX = num("off_x", "Offhand sideways", 0, -600, 600, 1, ""), offY = num("off_y", "Offhand up and down", 0, -600, 0, 1, "");
+		final Setting.Num scale = num("scale", "Size of the hotbar", 1, 0.5, 2.5, 0.05, "x"), offScale = num("off_scale", "Size of the offhand slot", 1, 0.5, 2.5, 0.05, "x");
 		private final Spring slot = Spring.bouncy(0);
 		private final float[] lift = new float[9];
 		private long last;
@@ -140,9 +181,16 @@ public final class Vanilla {
 		}
 
 		void render(GuiGraphics g, DeltaTracker delta) {
+			float k = scale.f(), bx = g.guiWidth() / 2f - 91, by = g.guiHeight() - 22;
 			g.pose().pushMatrix();
 			g.pose().translate(moveX.f(), moveY.f());
+			g.pose().pushMatrix();
+			g.pose().translate(bx, by);
+			g.pose().scale(k, k);
+			g.pose().translate(-bx, -by);
 			paintBar(g, delta);
+			g.pose().popMatrix();
+			paintOffhand(g, delta);
 			g.pose().popMatrix();
 		}
 
@@ -162,14 +210,7 @@ public final class Vanilla {
 			if (!bounce.v) slot.snap(target);
 			if (look.v < 2) d.rect(x + 1.5f + at, y + 0.5f, 19, 20, Math.max(0, r - 0.5f), 0x30FFFFFF);
 			d.rect(x + 5 + at, y + 18.6f, 12, 1.6f, 0.8f, mark);
-			ItemStack off = p.getOffhandItem();
 			boolean left = p.getMainArm() == HumanoidArm.RIGHT;
-			float ox = left ? x - 29 : x + 182 + 7;
-			ox += offX.f();
-			if (!off.isEmpty() && look.v < 2) {
-				d.glass(ox, y + offY.f(), 22, 21, r, back);
-				Fx.draw(d, Fx.On.HOTBAR, ox, y + offY.f(), 22, 21, r);
-			}
 			float charge = Minecraft.getInstance().player.getAttackStrengthScale(0);
 			if (charge < 1 && Minecraft.getInstance().options.attackIndicator().get() == net.minecraft.client.AttackIndicatorStatus.HOTBAR) {
 				float cx = left ? x + 188 : x - 9;
@@ -189,7 +230,26 @@ public final class Vanilla {
 				item(g, p, p.getInventory().getItem(i), ix + i * 20, iy, i + 1, delta);
 				g.pose().popMatrix();
 			}
-			if (!off.isEmpty()) item(g, p, off, Math.round(ox) + 3, iy + Math.round(offY.f()), 10, delta);
+		}
+
+		/** The slot of the other hand: its own place and size, apart from the bar. */
+		private void paintOffhand(GuiGraphics g, DeltaTracker delta) {
+			if (!(Minecraft.getInstance().getCameraEntity() instanceof Player p) || p.getOffhandItem().isEmpty()) return;
+			float x = g.guiWidth() / 2f - 91, y = g.guiHeight() - 22, r = round.f(), os = offScale.f();
+			float ox = (p.getMainArm() == HumanoidArm.RIGHT ? x - 29 : x + 182 + 7) + offX.f(), oy = y + offY.f();
+			g.pose().pushMatrix();
+			g.pose().translate(ox, oy);
+			g.pose().scale(os, os);
+			g.pose().translate(-ox, -oy);
+			if (look.v < 2) {
+				Draw d = DRAW;
+				d.begin(g);
+				d.glass(ox, oy, 22, 21, r, Theme.glass(strength.i() * 255 / 100));
+				Fx.draw(d, Fx.On.HOTBAR, ox, oy, 22, 21, r);
+				d.flush();
+			}
+			item(g, p, p.getOffhandItem(), Math.round(ox) + 3, g.guiHeight() - 19 + Math.round(offY.f()), 10, delta);
+			g.pose().popMatrix();
 		}
 
 		private static void item(GuiGraphics g, Player p, ItemStack s, int x, int y, int seed, DeltaTracker delta) {

@@ -16,14 +16,17 @@ import dev.fgf.core.Setting;
 import dev.fgf.core.T;
 import dev.fgf.render.Scene;
 import dev.fgf.ui.Anim;
+import dev.fgf.ui.OverlayScreen;
+import dev.fgf.ui.SdfFont;
 import dev.fgf.ui.Season;
 import dev.fgf.ui.Theme;
+import dev.fgf.ui.Ui;
 import net.minecraft.client.Minecraft;
 
 import java.util.OptionalInt;
 
 /** Animated backgrounds of the menu. Drawn once per frame into the empty frame, before the interface and its glass. */
-public final class Scenes extends Module {
+public final class Scenes extends Module implements OverlayScreen.Custom {
 	public record Info(String name, String desc) {
 	}
 
@@ -36,6 +39,8 @@ public final class Scenes extends Module {
 			new Info("Neon city", "Night drive towards the sun"),
 			new Info("Christmas village", "Snow, warm windows and a big tree"),
 			new Info("New Year by the river", "Fireworks over a city and its mirror in the water"),
+			new Info("Ice cave", "Deep blue ice, lit from below"),
+			new Info("Night harbour", "Cyan lamps on wet ground"),
 	};
 	public static Scenes module;
 	private static final RenderPipeline[] PIPES = new RenderPipeline[ALL.length];
@@ -46,20 +51,21 @@ public final class Scenes extends Module {
 	private static final Scene SCENE = new Scene();
 
 	public final Setting.Choice scene = choice("scene", "Scene", Season.scene(Season.at(java.time.LocalDate.now())), java.util.Arrays.stream(ALL).map(Info::name).toArray(String[]::new));
+	private final Setting.Bool closing = bool("closing", "Animation when closing the game", true);
+	private final Setting.Choice ending = choice("closing_look", "How the picture closes", 0, "Classic", "Atom");
+	private final Setting.Choice farewell = choice("farewell", "Sound when closing", 0, "Power down", "Glitch", "Implosion", "Silent");
+	private final Setting.Num farewellVolume = num("farewell_volume", "Volume when closing", 70, 0, 100, 5, "%");
 	public final Setting.Num fps = num("fps", "Frame limit in the menu", 120, 30, 240, 10, " FPS");
 	public final Setting.Bool title = bool("title", "Own title screen", true);
 	public final Setting.Bool loading = bool("loading", "Own loading screens", true);
-	public final Setting.Bool change = bool("change", "Moving change between menus", true);
-	private final Setting.Bool closing = bool("closing", "Animation when closing the game", true);
-	private final Setting.Choice farewell = choice("farewell", "Sound when closing", 0, "Power down", "Glitch", "Implosion", "Silent");
-	private final Setting.Num farewellVolume = num("farewell_volume", "Volume when closing", 70, 0, 100, 5, "%");
+	public final Setting.Choice motion = choice("motion", "Motion", 2, "Off", "Calm", "Full");
 	private final Setting.Bool own = bool("own_picture", "Own picture instead (config/atomic-client/menu.png)", false);
 	/** For PCs on which the moving scenes look wrong or crawl. */
 	final Setting.Bool still = bool("still", "Still picture instead of the moving scene (for PCs without a graphics card)", false);
 	public final Setting.Bool floats = bool("floats", "Figure floats", true);
 	private final Setting.Num quality = num("quality", "Resolution of the scene", 100, 40, 100, 10, "%");
 	private final Setting.Bool mouse = bool("mouse", "Scene follows the mouse", true);
-	private static boolean wanted, grab;
+	private static boolean wanted, grab, trial;
 	private static float zoom = 1, mx, my, clock, pan;
 	/** Where the camera of the scene looks: -1 left, 1 right. It glides there. */
 	static float side;
@@ -71,9 +77,29 @@ public final class Scenes extends Module {
 	public static float length = 2;
 
 	public Scenes() {
-		super("menu", "Menu backgrounds", Category.GENERAL, Cost.LOW, Risk.SAFE, true, "Animated background and own title screen. Off brings back the vanilla title screen after a restart of the menu.");
+		super("menu", "Menu backgrounds", Category.GENERAL, Cost.LOW, Risk.SAFE, true, "Animated background and own title screen. Here you also choose how the game closes and whether the title screen and the Escape menu are ours or the ones of Minecraft.");
 		group("Interface");
 		module = this;
+		ModButtons.register();
+	}
+
+	/** Ours or the ones of the game, and a look at the closing. */
+	@Override
+	public float inspect(Ui u, float x, float y, float w) {
+		String[] from = {"Atomic", "Minecraft"};
+		for (int i = 0; i < 2; i++) {
+			boolean first = i == 0;
+			u.text(SdfFont.TEXT, T.t(first ? "Title screen" : "Escape menu"), x, y + 4 + i * 24, 9.5f, Theme.TEXT);
+			int pick = u.choice(Ui.id("menu-from", i * 8), from, (first ? on() && title.v : PauseMenu.style.on()) ? 0 : 1, x, y + i * 24, w);
+			if (pick >= 0) ModButtons.use(first, pick == 0);
+		}
+		if (u.button(Ui.id("menu-closing", 0), T.t("Show the closing animation"), "play", x, y + 52, w, 24, true)) preview();
+		return 86;
+	}
+
+	@Override
+	public boolean both() {
+		return true;
 	}
 
 	private static RenderPipeline pipe(String shader, int n) {
@@ -95,7 +121,58 @@ public final class Scenes extends Module {
 	/** Asks for the scene in this frame. */
 	public static void show(float want) {
 		wanted = module.on();
-		zoom += (want - zoom) * (Anim.enabled ? 0.07f : 1);
+		long now = Anim.now();
+		float dt = Math.min(0.1f, (now - lastShow) / 1e9f);
+		lastShow = now;
+		zoom += (want - zoom) * (Anim.enabled ? 1 - (float) Math.exp(-dt * 4.5f) : 1);
+	}
+
+	private static long lastShow;
+	/** The flight of the camera: kind of passage (1 worlds, 2 servers, 3 friends, 4 wardrobe, 5 mods, 6 options), how far it is, where it is going, the shock ring. */
+	private static int passKind;
+	private static float pass, passTo, shock, shockX, shockY;
+	private static final float PASS = 0.4f;
+
+	/** A page asks for the camera to fly to its place (1) or home (0). */
+	public static void aim(int kind, float to) {
+		if (to > 0) passKind = kind;
+		passTo = to;
+	}
+
+	/** Short push through the whole scene from this place, in screen shares 0..1. */
+	public static void push(float x, float y) {
+		if (!Anim.show()) return;
+		shock = 1;
+		shockX = x * 2 - 1;
+		shockY = 1 - y * 2;
+	}
+
+	/** A click while the camera flies: it arrives at once. */
+	public static void skip() {
+		pass = passTo;
+	}
+
+	public static boolean moving() {
+		return pass != passTo;
+	}
+
+	/** Takes the setting into the clock of the interface. */
+	public static void motion() {
+		if (module != null) Anim.motion = module.motion.v;
+	}
+
+	/** True while the flight of the camera is on its way out of the home picture. */
+	public static float away() {
+		return pass;
+	}
+
+	private static float holdA;
+	private static Scene.Target held;
+
+	/** After arriving in a world: the scene of the loading screen stays a moment longer and fades out over the world. */
+	public static void hold(float alpha) {
+		holdA = alpha;
+		wanted = module.on();
 	}
 
 	public static void quit() {
@@ -104,6 +181,11 @@ public final class Scenes extends Module {
 			return;
 		}
 		grab = true; // also with animations off, only its own switch stops it
+	}
+
+	/** Plays the closing once and stays in the game. */
+	public static void preview() {
+		trial = grab = true;
 	}
 
 	private record Check(boolean ok, long at, int tries) {
@@ -183,7 +265,7 @@ public final class Scenes extends Module {
 	private static boolean broken;
 
 	/** Colours for a background without a shader: sky, horizon, ground. */
-	private static final int[][] PLAIN = {{0xFF05050F, 0xFF2A2A66, 0xFF0A0A1C}, {0xFF12040A, 0xFF5A1416, 0xFF0A0304}, {0xFF5C4E90, 0xFFF0A8A8, 0xFF5A4868}, {0xFF020206, 0xFF3A1A10, 0xFF050308}, {0xFF04070F, 0xFF125A50, 0xFF1C3444}, {0xFF08041A, 0xFFB0286A, 0xFF120622}, {0xFF050A1E, 0xFF34466E, 0xFF8FA6CC}, {0xFF05060F, 0xFF3A2E50, 0xFF0A0C1A}};
+	private static final int[][] PLAIN = {{0xFF05050F, 0xFF2A2A66, 0xFF0A0A1C}, {0xFF12040A, 0xFF5A1416, 0xFF0A0304}, {0xFF5C4E90, 0xFFF0A8A8, 0xFF5A4868}, {0xFF020206, 0xFF3A1A10, 0xFF050308}, {0xFF04070F, 0xFF125A50, 0xFF1C3444}, {0xFF08041A, 0xFFB0286A, 0xFF120622}, {0xFF050A1E, 0xFF34466E, 0xFF8FA6CC}, {0xFF05060F, 0xFF3A2E50, 0xFF0A0C1A}, {0xFF020A1C, 0xFF0A4A6E, 0xFF03101E}, {0xFF031018, 0xFF0A4A5A, 0xFF020A12}};
 
 	/** Picture for graphics drivers that refuse a scene shader. Called by the screens before they draw. */
 	public static void fallback(dev.fgf.ui.Draw d, float w, float h) {
@@ -221,12 +303,13 @@ public final class Scenes extends Module {
 		g.fill(0, 0, (int) w, cover, 0xFF000000);
 		g.fill(0, (int) h - cover, (int) w, (int) h, 0xFF000000);
 		int half = Math.round(w / 2 * (1 - Math.clamp((t - 0.7f) / 0.25f, 0, 1)));
-		if (t > 0.6f) g.fill((int) w / 2 - half, (int) h / 2 - 1, (int) w / 2 + half, (int) h / 2 + 1, 0xFFD0C8FF);
+		if (t > 0.6f) g.fill((int) w / 2 - half, (int) h / 2 - 1, (int) w / 2 + half, (int) h / 2 + 1, 0xFFD0F0FF);
 	}
 
 	public static void stay() {
 		quitting = 0;
 		plain = 0;
+		trial = false;
 	}
 
 	public static boolean closing() {
@@ -242,11 +325,19 @@ public final class Scenes extends Module {
 		wanted = false;
 		if (still()) return; // the screen paints the picture
 		if (!module.own.v && !works(scene(module.scene.v)) || !works(QUIT)) return; // the screen paints a plain picture
-		long now = System.nanoTime();
+		long now = Anim.now();
 		float dt = Math.min(0.1f, (now - last) / 1e9f);
 		last = now;
 		clock += Anim.enabled ? dt : 0;
+		var shownScreen = mc.screen;
+		if (mc.level != null || shownScreen == null || !Anim.show()) pass = passTo = 0;
+		else pass += Math.clamp(passTo - pass, -dt / PASS, dt / PASS);
+		shock = Math.max(0, shock - dt / 0.55f);
+		float amount = Anim.full() ? 1 : 0.5f;
+		SCENE.moon.set(passKind, Anim.inOut(pass) * amount, shock * amount, 0);
+		SCENE.b.set(shockX, shockY, 0, 0);
 		var win = mc.getWindow();
+		boolean over = holdA > 0 && mc.level != null;
 		float tx = module.mouse.v ? (float) (mc.mouseHandler.xpos() / Math.max(1, win.getScreenWidth())) * 2 - 1 : 0, ty = module.mouse.v ? (float) (mc.mouseHandler.ypos() / Math.max(1, win.getScreenHeight())) * 2 - 1 : 0;
 		mx += (Math.clamp(tx, -1, 1) - mx) * Math.min(1, dt * 3);
 		my += (Math.clamp(ty, -1, 1) - my) * Math.min(1, dt * 3);
@@ -256,6 +347,17 @@ public final class Scenes extends Module {
 		pan += (side - pan) * (Anim.enabled ? 1 - (float) Math.exp(-dt * 3.2f) : 1);
 		SCENE.sun.set(mx + pan * 2.6f, my, 0, 0);
 		Scene.argb(SCENE.a, Theme.logo);
+		if (over && !module.own.v && works(CHANGE)) {
+			held = target(held, main.width, main.height);
+			pass(scene(module.scene.v), held.view, art(module.scene.v));
+			SCENE.clock.set(0, holdA, 1, 1);
+			SCENE.view.set((float) main.width / main.height, 1, 0, 1);
+			SCENE.sun.set(0, 5, 0, 0);
+			pass(CHANGE, main.getColorTextureView(), held.view);
+			holdA = 0;
+			return;
+		}
+		holdA = 0;
 		if (module.own.v) {
 			var view = Pictures.get("menu/own", () -> {
 				try {
@@ -316,27 +418,31 @@ public final class Scenes extends Module {
 		return true;
 	}
 
-	static void fade(float t, float way) {
+	static void fade(float t, float way, int kind, float x, float y) {
+		if (!works(CHANGE)) return;
 		var main = Minecraft.getInstance().getMainRenderTarget();
 		SCENE.clock.set(t, 1, 1, 1);
 		SCENE.view.set((float) main.width / main.height, 1, 0, 1);
-		SCENE.sun.set(way, 0, 0, 0);
+		SCENE.sun.set(way, kind, x, y);
 		pass(CHANGE, main.getColorTextureView(), old.view);
 	}
 
 	private static void close() {
 		var mc = Minecraft.getInstance();
 		var main = mc.getMainRenderTarget();
-		float t = (System.nanoTime() - quitting) / 1e9f / length;
+		float t = (Anim.now() - quitting) / 1e9f / length;
 		if (works(QUIT) && frame != null) {
 			SCENE.clock.set(t, 1, 1, 1);
 			SCENE.view.set((float) main.width / main.height, 1, 0, 1);
+			SCENE.moon.set(module.ending.v, 0, 0, 0);
 			pass(QUIT, main.getColorTextureView(), frame.view);
 		} else {
 			plain = 1 + t; // own screens draw it with rectangles
 			if (!(mc.screen instanceof dev.fgf.ui.FgfScreen) || t > 0.9f) RenderSystem.getDevice().createCommandEncoder().clearColorTexture(main.getColorTexture(), 0xFF000000);
 		}
-		if (t >= 1) mc.stop();
+		if (t < 1) return;
+		if (trial) stay();
+		else mc.stop();
 	}
 
 	/** Alt+F4 or the cross of the window. True: the effect plays first. A second time closes at once. */
@@ -353,7 +459,7 @@ public final class Scenes extends Module {
 			close();
 			return;
 		}
-		filled = mc.level == null && mc.screen != null && quitting == 0 && Anim.enabled && module != null && module.change.v;
+		filled = mc.level == null && mc.screen != null && quitting == 0 && Anim.show() && module != null;
 		if (filled) {
 			var m = mc.getMainRenderTarget();
 			shown = target(shown, m.width, m.height);
@@ -364,7 +470,7 @@ public final class Scenes extends Module {
 		var main = Minecraft.getInstance().getMainRenderTarget();
 		frame = target(frame, main.width, main.height);
 		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(main.getColorTexture(), frame.texture, 0, 0, 0, 0, 0, main.width, main.height);
-		quitting = System.nanoTime();
+		quitting = Anim.now();
 		if (module.farewell.v < 3) mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
 				net.minecraft.sounds.SoundEvent.createVariableRangeEvent(FgfClient.id("quit." + new String[]{"power", "glitch", "implode"}[module.farewell.v])), 1, module.farewellVolume.f() / 100));
 	}

@@ -65,8 +65,8 @@ public final class PauseMenu extends FgfScreen {
 	}
 
 	public static Style style;
-	/** One more opening of the original menu, for buttons that a server adds. */
-	private static boolean original;
+	/** The original menu, opened for the buttons of a server or of other mods. Their screens lead back to it. */
+	private static Screen original;
 	private final Figure figure = new Figure();
 	private final Map<String, Entry> entries = new LinkedHashMap<>();
 	private final Map<String, Box> boxes = new LinkedHashMap<>();
@@ -82,11 +82,7 @@ public final class PauseMenu extends FgfScreen {
 
 	static Screen replace(Screen next) {
 		if (next == null || next.getClass() != PauseScreen.class || !((PauseScreen) next).showsPauseMenu() || style == null || !style.on()) return next;
-		if (original) {
-			original = false;
-			return next;
-		}
-		return new PauseMenu();
+		return next == original ? next : new PauseMenu();
 	}
 
 	private void add(String id, String icon, String name, String desc, Runnable run) {
@@ -109,7 +105,7 @@ public final class PauseMenu extends FgfScreen {
 		if (minecraft.hasSingleplayerServer()) add("extra", "wifi", "Host world", "Play together with friends", () -> minecraft.setScreen(OverlayScreen.at(this, Category.SOCIAL, "My world")));
 		else add("extra", "flag", "Report players", "Hide or report players", () -> minecraft.setScreen(new SocialInteractionsScreen(this)));
 		add("quit", "exit", local ? "Save and quit" : "Disconnect", "Back to the title screen", this::quit);
-		add("pass", "star", "Atomic Journey", "Season tier and rewards", () -> minecraft.setScreen(OverlayScreen.at(this, Category.COSMETICS, "Atomic Journey")));
+		add("pass", "star", "Atomic Pass", "Season tier and rewards", () -> minecraft.setScreen(OverlayScreen.at(this, Category.COSMETICS, "Atomic Pass")));
 		add("shot", "camera", "Screenshot", "Without this menu", () -> leave(() -> {
 			minecraft.setScreen(null);
 			dev.fgf.media.Clips.shootSoon();
@@ -126,9 +122,10 @@ public final class PauseMenu extends FgfScreen {
 		add("clips", "clip", "Clips", "Watch your videos", () -> minecraft.setScreen(OverlayScreen.at(this, Category.MEDIA, "Clips")));
 		// buttons of other mods (Essential and others) only work in the game's own menu: one button leads there, nothing is copied
 		boolean mods = !ModButtons.of(() -> new PauseScreen(true), width, height).isEmpty();
-		if (fromServer() || mods) add("server", mods ? "box" : "link", mods ? "Mod menus" : "Server menu", mods ? "Essential and other mods, in the game menu" : "Links and menus of this server", () -> {
-			original = true;
-			minecraft.setScreen(new PauseScreen(true));
+		if (ModButtons.MOD_MENU) add("mods", "box", "Mod Menu", "Your mods and their settings", ModButtons::modMenu);
+		if (fromServer() || mods) add("server", mods ? "box" : "link", mods ? "Other mods" : "Server menu", mods ? "Essential and other mods, in the game menu" : "Links and menus of this server", () -> {
+			original = new PauseScreen(true);
+			minecraft.setScreen(original);
 		});
 		boxes.clear();
 		boxes.put("back", new Box(40, 92, 420, 54, false));
@@ -136,6 +133,7 @@ public final class PauseMenu extends FgfScreen {
 		for (int i = 0; i < 4; i++) boxes.put(tiles[i], new Box(40 + i * 107, 154, 99, 96, false));
 		boxes.put("quit", new Box(40, 262, 206, 34, false));
 		boxes.put("server", new Box(254, 262, 206, 34, false));
+		boxes.put("mods", new Box(254, 262, 206, 34, false));
 		// bottom right, two tidy rows: the game on top, pictures and videos below, nothing under "leave"
 		boolean hosting = minecraft.hasSingleplayerServer();
 		String[][] corner = {hosting ? new String[]{"pass", "hud", "options", "advancements", "stats"} : new String[]{"pass", "hud", "options", "advancements", "stats", "extra"},
@@ -145,6 +143,8 @@ public final class PauseMenu extends FgfScreen {
 		boxes.put("figure", new Box(350, 50, 280, 235, true));
 		boxes.put("song", new Box(339, 328, 305, 60, true));
 		if (Config.global.get("pause2") instanceof JsonObject all) for (var e : boxes.entrySet()) place(e.getKey(), e.getValue(), all);
+		Box server = boxes.get("server"), modMenu = boxes.get("mods");
+		if (entries.containsKey("server") && !server.hidden && modMenu.right == server.right && modMenu.x == server.x && modMenu.y == server.y) modMenu.y = server.y + server.h + 8;
 		// a layout saved before the small squares existed leaves the music card under them: lift it above
 		Box song = boxes.get("song");
 		for (int pass = 0; pass < 2; pass++) for (String[] row : corner) for (String id : row) {
@@ -186,7 +186,7 @@ public final class PauseMenu extends FgfScreen {
 		minecraft.getReportingContext().draftReportHandled(minecraft, this, () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE), true);
 	}
 
-	private static final Map<String, String> SHORT = Map.ofEntries(Map.entry("shot", "Photo"), Map.entry("record", "Record"), Map.entry("replay", "Replay"), Map.entry("gallery", "Pictures"), Map.entry("capture", "Capture"), Map.entry("hud", "HUD"), Map.entry("options", "MC Options"), Map.entry("advancements", "Goals"), Map.entry("stats", "Stats"), Map.entry("extra", "Players"), Map.entry("pass", "Journey"), Map.entry("discord", "Discord"), Map.entry("link", "Link"));
+	private static final Map<String, String> SHORT = Map.ofEntries(Map.entry("shot", "Photo"), Map.entry("record", "Record"), Map.entry("replay", "Replay"), Map.entry("gallery", "Pictures"), Map.entry("capture", "Capture"), Map.entry("hud", "HUD"), Map.entry("options", "MC Options"), Map.entry("advancements", "Goals"), Map.entry("stats", "Stats"), Map.entry("extra", "Players"), Map.entry("pass", "Pass"), Map.entry("discord", "Discord"), Map.entry("link", "Link"));
 
 	/** Draws one button in the shape its size allows. n = order of appearing. */
 	private boolean button(Entry e, Box b, int n, float out) {
@@ -441,6 +441,10 @@ public final class PauseMenu extends FgfScreen {
 			if (!b.hidden && button(e, b, n++, out)) go = e.run;
 		}
 		if (!edit && !hop && ui.iconButton("pause-edit", "edit", vw - 44, 18 - fromTop, 26, T.t("Arrange this menu"), false)) edit(true);
+		if (!edit && !hop && ui.button("pause-vanilla", T.t("Minecraft menu"), vw - 162, 18 - fromTop, 110, 26, false)) go = () -> {
+			ModButtons.use(false, false);
+			minecraft.setScreen(new PauseScreen(true));
+		};
 		if (open > 0.01f) {
 			float sw = Math.min(600, vw - 400), px = vw - 30 - sw + (sw + 40) * (1 - open), before = ui.alpha;
 			ui.alpha = before * Anim.clamp01(open);

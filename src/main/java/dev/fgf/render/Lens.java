@@ -27,16 +27,37 @@ import java.util.OptionalInt;
 /** Two effects that bend the finished picture: the glass hand and waves that run out from a hit. */
 public final class Lens {
 	private static RenderPipeline pipe(String name, String... samplers) {
+		return builder(name, samplers).build();
+	}
+
+	private static RenderPipeline.Builder builder(String name, String... samplers) {
 		var b = RenderPipeline.builder().withLocation(FgfClient.id("pipeline/" + name)).withVertexShader(FgfClient.id("core/scene")).withFragmentShader(FgfClient.id("core/" + name))
 				.withUniform("FgfScene", UniformType.UNIFORM_BUFFER).withCull(false).withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
 				.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES);
 		for (String s : samplers) b.withSampler(s);
-		return b.build();
+		return b;
 	}
 
-	private static final RenderPipeline HAND = pipe("hand", "Behind", "Hand", "Depth"), RIPPLE = pipe("ripple", "Picture");
+	/** One for every level of Card. */
+	private static final RenderPipeline[] HANDS = new RenderPipeline[3];
+
+	static {
+		for (int i = 0; i < 3; i++) {
+			var b = builder("hand", "Behind", "Hand", "Depth").withLocation(FgfClient.id("pipeline/hand_" + i)).withShaderDefine("DETAIL", i);
+			HANDS[i] = (i == 0 ? b : b.withSampler("Near")).build();
+		}
+	}
+
+	/** The best form that this card and its driver can do. */
+	private static RenderPipeline hands() {
+		int i = Card.level();
+		while (i > 0 && !dev.fgf.menu.Scenes.works(HANDS[i])) i--;
+		return HANDS[i];
+	}
+
+	private static final RenderPipeline NEAR = pipe("hand_near", "Depth"), RIPPLE = pipe("ripple", "Picture"), STUFF = pipe("stuff");
 	private static final Scene SCENE = new Scene();
-	private static Scene.Target behind, front;
+	private static Scene.Target behind, front, near;
 	public static GlassHand hand;
 	public static Ripples ripples;
 
@@ -50,7 +71,7 @@ public final class Lens {
 
 	public static int compile() {
 		var d = RenderSystem.getDevice();
-		return (d.precompilePipeline(HAND).isValid() ? 0 : 1) + (d.precompilePipeline(RIPPLE).isValid() ? 0 : 1);
+		return (hands() == HANDS[Card.level()] ? 0 : 1) + (d.precompilePipeline(NEAR).isValid() ? 0 : 1) + (d.precompilePipeline(RIPPLE).isValid() ? 0 : 1) + (d.precompilePipeline(STUFF).isValid() ? 0 : 1);
 	}
 
 	private static Scene.Target copy(Scene.Target old) {
@@ -63,15 +84,40 @@ public final class Lens {
 		return old;
 	}
 
+	private static Scene.Target stuff;
+	private static long made;
+
+	/** A material of the glass hand as a picture of 512 x 128, painted anew at most 60 times a second. */
+	public static com.mojang.blaze3d.textures.GpuTextureView stuff(int kind, int first, int second, float rainbow, float speed, float size) {
+		if (stuff == null) stuff = new Scene.Target("fgf stuff", 512, 128);
+		long now = System.nanoTime();
+		if (now - made < 16_000_000) return stuff.view;
+		made = now;
+		SCENE.clock.set(Scene.time(), 0, 1, 1);
+		SCENE.sun.set(kind, 1, speed, 1);
+		SCENE.show.set(0, rainbow, 0, 0);
+		SCENE.music.set(size, 0, 0, 0);
+		Scene.argb(SCENE.a, first);
+		Scene.argb(SCENE.b, second);
+		SCENE.view.set(4, 1, 0, 1);
+		var ubo = SCENE.upload();
+		try (RenderPass p = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "fgf stuff", stuff.view, OptionalInt.empty())) {
+			p.setPipeline(STUFF);
+			p.setUniform("FgfScene", ubo);
+			p.draw(0, 3);
+		}
+		return stuff.view;
+	}
+
 	public static final class GlassHand extends Module {
-		public final Setting.Choice kind = choice("kind", "Material", 0, "Clear glass", "Fog", "Star cloud", "Energy", "Frosted glass",
-				"Galaxy", "Liquid chrome", "Deep water", "Cut crystal", "Lightning", "Hologram", "Aurora");
-		private final Setting.Num solid = num("solid", "How solid", 20, 0, 90, 5, "%"), bend = num("bend", "Bending", 100, 0, 200, 10, "%"), light = num("light", "Brightness", 100, 40, 180, 5, "%"),
-				fog = num("fog", "Effect inside", 80, 0, 100, 5, "%"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x"), rim = num("rim", "Edge width", 1, 0.3, 3, 0.1, "x"), glow = num("glow", "Glow around it", 55, 0, 100, 5, "%");
-		private final Setting.Color a = color("a", "Colour below", 0xFF6E5BFF), b = color("b", "Colour above", 0xFF62E0FF);
-		private final Setting.Num pattern = num("pattern", "Pattern size", 100, 40, 250, 10, "%"), line = num("line", "Outline", 70, 0, 100, 5, "%"), thick = num("thick", "Outline width", 2, 0.5, 6, 0.5, "x"),
+		public final Setting.Choice kind = choice("kind", "Material", 12, "Clear glass", "Fog", "Star cloud", "Energy", "Frosted glass",
+				"Galaxy", "Liquid chrome", "Deep water", "Cut crystal", "Lightning", "Hologram", "Aurora", "Plasma crystal", "Lava", "Circuit", "Black hole");
+		private final Setting.Num solid = num("solid", "How solid", 5, 0, 90, 5, "%"), bend = num("bend", "Bending", 100, 0, 200, 10, "%"), light = num("light", "Brightness", 100, 40, 180, 5, "%"),
+				fog = num("fog", "Effect inside", 95, 0, 100, 5, "%"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x"), rim = num("rim", "Edge width", 1, 0.3, 3, 0.1, "x"), glow = num("glow", "Glow around it", 55, 0, 100, 5, "%");
+		private final Setting.Color a = color("a", "Colour below", 0xFF1F6BFF), b = color("b", "Colour above", 0xFF62E0FF);
+		private final Setting.Num pattern = num("pattern", "Pattern size", 100, 40, 250, 10, "%"), line = num("line", "Outline", 70, 0, 100, 5, "%"), thick = num("thick", "Outline width", 1, 0.5, 6, 0.5, "x"),
 				flames = num("flames", "Flames", 0, 0, 100, 5, "%"), sparks = num("sparks", "Sparks", 35, 0, 100, 5, "%"), sweep = num("sweep", "Light sweep", 50, 0, 100, 5, "%"),
-				scan = num("scan", "Scan lines", 0, 0, 100, 5, "%"), rainbow = num("rainbow", "Rainbow colours", 0, 0, 100, 5, "%");
+				scan = num("scan", "Scan lines", 0, 0, 100, 5, "%"), rainbow = num("rainbow", "Rainbow colours", 0, 0, 100, 5, "%"), folds = num("folds", "Lines on the edges of the faces", 90, 0, 100, 5, "%");
 		private final Setting.Color edge = color("edge", "Outline colour", 0xFFFFFFFF);
 		private boolean taken;
 
@@ -101,19 +147,35 @@ public final class Lens {
 			SCENE.sun.set(kind.v, fog.f() / 100, speed.f(), rim.f());
 			SCENE.moon.set(glow.f() / 100, line.f() / 100, thick.f(), flames.f() / 100);
 			SCENE.show.set(sparks.f() / 100, rainbow.f() / 100, scan.f() / 100, sweep.f() / 100);
-			SCENE.music.set(100 / pattern.f(), 0, 0, 0);
+			SCENE.music.set(100 / pattern.f(), folds.f() / 100, 0, 0);
 			Scene.argb(SCENE.c, edge.v);
 			Scene.argb(SCENE.a, a.v);
 			Scene.argb(SCENE.b, b.v);
 			SCENE.view.set((float) main.width / main.height, 1, 0, 1);
 			var ubo = SCENE.upload();
 			var smooth = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+			var sharp = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+			var hands = hands();
+			if (hands != HANDS[0]) {
+				int w = (main.width + 15) / 16, h = (main.height + 15) / 16;
+				if (near == null || near.width != w || near.height != h) {
+					if (near != null) near.close();
+					near = new Scene.Target("fgf hand near", w, h);
+				}
+				try (RenderPass p = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "fgf hand near", near.view, OptionalInt.empty())) {
+					p.setPipeline(NEAR);
+					p.setUniform("FgfScene", ubo);
+					p.bindTexture("Depth", main.getDepthTextureView(), sharp);
+					p.draw(0, 3);
+				}
+			}
 			try (RenderPass p = RenderSystem.getDevice().createCommandEncoder().createRenderPass(() -> "fgf hand", main.getColorTextureView(), OptionalInt.empty())) {
-				p.setPipeline(HAND);
+				p.setPipeline(hands);
+				if (hands != HANDS[0]) p.bindTexture("Near", near.view, sharp);
 				p.setUniform("FgfScene", ubo);
 				p.bindTexture("Behind", behind.view, smooth);
 				p.bindTexture("Hand", front.view, smooth);
-				p.bindTexture("Depth", main.getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+				p.bindTexture("Depth", main.getDepthTextureView(), sharp);
 				p.draw(0, 3);
 			}
 		}

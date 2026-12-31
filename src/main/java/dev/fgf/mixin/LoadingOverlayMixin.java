@@ -31,6 +31,23 @@ public abstract class LoadingOverlayMixin {
 	private static int fgf$state; // 0 not tried, 1 loaded, -1 failed
 	@Shadow
 	private float currentProgress;
+	@Shadow
+	private long fadeOutStart;
+	@Shadow
+	@org.spongepowered.asm.mixin.Final
+	private boolean fadeIn;
+	@Unique
+	private boolean fgf$jumped;
+
+	/** The first start: the game is ready, so the menu does not wait behind a black picture for a second, it shows at once and the logo goes out over it. */
+	@Inject(method = "render", at = @At("HEAD"), require = 1)
+	private void fgf$soon(GuiGraphics g, int x, int y, float partial, CallbackInfo ci) {
+		if (fadeOutStart < 0) fgf$jumped = false;
+		else if (!fgf$jumped && !fadeIn && System.currentTimeMillis() > 0 && Minecraft.getInstance().screen instanceof dev.fgf.menu.MenuScreen) {
+			fgf$jumped = true;
+			fadeOutStart = net.minecraft.util.Util.getMillis() - 1550;
+		}
+	}
 
 	@Unique
 	private static boolean fgf$ready() {
@@ -78,7 +95,7 @@ public abstract class LoadingOverlayMixin {
 			Minecraft.getInstance().getTextureManager().register(LIGHT, new DynamicTexture(() -> "atomic light", spot));
 			fgf$light = true;
 		}
-		g.blit(RenderPipelines.GUI_TEXTURED, LIGHT, x - r, y - r, 0, 0, r * 2, r * 2, 64, 64, 64, 64, ARGB.color(alpha, 0xB7A8FF));
+		g.blit(RenderPipelines.GUI_TEXTURED, LIGHT, x - r, y - r, 0, 0, r * 2, r * 2, 64, 64, 64, 64, ARGB.color(alpha, 0x8FE3FF));
 	}
 
 	/** One column of a bar with round ends, the edge pixels only partly. */
@@ -108,7 +125,7 @@ public abstract class LoadingOverlayMixin {
 			fgf$glow(g, x + done - h / 2, y + h / 2, h * 4, alpha * 0.55f);
 			for (int i = 0; i < done; i++) {
 				float shine = Math.max(0, 1 - Math.abs(i - sheen) / (h * 8));
-				int color = ARGB.srgbLerp(shine * 0.45f, ARGB.srgbLerp(i / (float) w, 0xFF6F5BD8, 0xFFB9ABFF), 0xFFFFFFFF);
+				int color = ARGB.srgbLerp(shine * 0.45f, ARGB.srgbLerp(i / (float) w, 0xFF0091C2, 0xFF8FE3FF), 0xFFFFFFFF);
 				fgf$column(g, x, y, i, done, h, color & 0xFFFFFF, alpha);
 			}
 		}

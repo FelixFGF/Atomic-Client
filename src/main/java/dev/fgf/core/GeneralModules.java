@@ -16,8 +16,9 @@ public final class GeneralModules {
 	/** Look of all own screens. */
 	public static final class Interface extends Module {
 		private final Setting.Choice look = choice("look", "Colours", 0, Arrays.stream(Theme.LOOKS).map(Theme.Look::name).toArray(String[]::new));
+		private final Setting.Choice corners = choice("corners", "Corners", 0, "Square cut", "Round");
 		private final Setting.Bool own = bool("own_accent", "Use my own accent colour", false);
-		private final Setting.Color accent = color("accent", "My accent colour", 0xFF8876F2);
+		private final Setting.Color accent = color("accent", "My accent colour", 0xFF00C8FF);
 		private final Setting.Num scale = num("scale", "Window size", 1, 0.7, 1.4, 0.05, "x");
 		private final Setting.Num solid = num("solid", "Window opacity", 92, 40, 100, 2, "%");
 		private final Setting.Bool glass = bool("glass", "Blur the world behind windows", true);
@@ -39,6 +40,7 @@ public final class GeneralModules {
 			Anim.enabled = on();
 			Theme.use(Theme.LOOKS[look.v], own.v ? accent.v | 0xFF000000 : 0);
 			Theme.solid = solid.f() / 100;
+			Theme.stepped = corners.v == 0;
 			if (contrast.v) { // grey text moves towards the main text colour
 				Theme.MUTED = Theme.mix(Theme.MUTED, Theme.TEXT, 0.65f);
 				Theme.FAINT = Theme.mix(Theme.FAINT, Theme.TEXT, 0.5f);

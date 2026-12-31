@@ -36,12 +36,14 @@ public final class UpdateScreen extends FgfScreen {
 
 	@Override
 	protected void draw(float in) {
+		boolean beta = next.file() == null;
 		float w = 400, h = 214, x = (vw - w) / 2, y = (vh - h) / 2;
 		ui.rect(x, y, w, h, 14, 0xF2101119);
 		ui.text(SdfFont.BOLD, T.t("Update available") + "  " + next.version(), x + 20, y + 18, 14, Theme.TEXT);
 		String say = installed ? T.t("Installed. It starts with the next launch of the game.")
 				: problem != null ? problem
 				: done >= 0 ? T.t("Downloading") + "... " + (next.size() > 0 ? Math.min(100, done * 100 / next.size()) : 0) + " %"
+				: beta ? T.t("A beta build for testers. The browser opens this address after you confirm it:") + "\n" + next.url()
 				: T.t("Downloaded from Modrinth and checked. The old file is set aside when the game closes.");
 		ui.wrap(SdfFont.TEXT, say, x + 20, y + 46, 9.5f, w - 40, 13, installed ? Theme.GOOD : problem != null ? Theme.BAD : Theme.MUTED);
 		if (done >= 0 && !installed) {
@@ -52,7 +54,10 @@ public final class UpdateScreen extends FgfScreen {
 			if (ui.button("update-quit", T.t("Close the game now"), x + 20, y + 130, w - 40, 30, true)) minecraft.stop();
 			if (ui.button("update-on", T.t("Keep playing"), x + 20, y + 168, w - 40, 26, false)) onClose();
 		} else if (done < 0) {
-			if (ui.button("update-now", T.t("Update now"), x + 20, y + 130, w - 40, 30, true)) install();
+			if (ui.button("update-now", T.t(beta ? "Open the beta build" : "Update now"), x + 20, y + 130, w - 40, 30, true)) {
+				if (beta) Links.open(this, next.url());
+				else install();
+			}
 			if (ui.button("update-later", T.t("Remind me in 2 days"), x + 20, y + 168, w - 40, 26, false)) {
 				dev.fgf.social.UpdateCheck.later();
 				onClose();

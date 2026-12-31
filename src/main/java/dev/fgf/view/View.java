@@ -197,7 +197,9 @@ public final class View {
 	}
 
 	public static final class Hands extends Module {
-		public final Setting.Choice style = choice("style", "Swing", 0, "Vanilla", "Smooth", "Spin", "Stab", "Wide slash", "Push", "Hammer", "Backhand", "Flip", "Twist");
+		public final Setting.Choice style = choice("style", "Swing", 0, "Vanilla", "Smooth", "Spin", "Stab", "Wide slash", "Push", "Hammer", "Backhand", "Flip", "Twist",
+				"Heavy cut", "Rising cut", "Wide sweep", "Backhand cut", "Lunge", "Two-handed smash", "Spinning cut", "Quick jab", "Haymaker", "Hammer throw");
+		public final Setting.Bool trail = bool("trail", "Light behind the blade", true);
 		public final Setting.Bool swing = bool("swing_use", "Swing while using an item", true);
 		public final Setting.Bool cooldown = bool("no_cooldown", "No sinking hand on cooldown", true);
 		public final Setting.Num x = num("x", "Hand sideways", 0, -0.6, 0.6, 0.02, ""), y = num("y", "Hand height", 0, -0.6, 0.6, 0.02, ""), z = num("z", "Hand depth", 0, -0.8, 0.6, 0.02, ""),
@@ -205,6 +207,11 @@ public final class View {
 
 		Hands() {
 			super("hands", "Hand animations", Category.GENERAL, Cost.NONE, Risk.SAFE, false, "Your own swing motion and place of the hand. 1.8 style: no sinking hand on cooldown and a visible swing while eating or blocking. Timing and damage stay vanilla.");
+		}
+
+		/** One of the long swings with follow-through, counted from 1. 0 = one of the simple ones. */
+		public int fresh() {
+			return Math.max(0, style.v - 9);
 		}
 	}
 

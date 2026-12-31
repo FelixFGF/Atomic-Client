@@ -29,6 +29,8 @@ public final class Discord extends Module implements dev.fgf.ui.OverlayScreen.Cu
 	/** Public number of the Atomic Client application, its name is what Discord shows. */
 	private static final String ATOMIC = "1585847902922735679";
 	private static final String DOWNLOAD = "https://modrinth.com/project/atomic-client";
+	/** The blue icon by its address. The picture stored at Discord under the name "atomic" is still the old violet one. */
+	static final String ICON = "https://atomic-relay.felixfgf-live.workers.dev/icon.png";
 	/** New for every start of the game, so old invitations end. */
 	private final String party = UUID.randomUUID().toString();
 	private final Setting.Bool server = bool("server", "Show the server address (friends can join through Discord)", false), song = bool("song", "Show the song", true);
@@ -57,7 +59,7 @@ public final class Discord extends Module implements dev.fgf.ui.OverlayScreen.Cu
 		times.addProperty("start", start);
 		a.add("timestamps", times);
 		JsonObject pictures = new JsonObject();
-		pictures.addProperty("large_image", "atomic");
+		pictures.addProperty("large_image", ICON);
 		pictures.addProperty("large_text", "Atomic Client for Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().name());
 		a.add("assets", pictures);
 		String secret = secret();
@@ -242,6 +244,7 @@ public final class Discord extends Module implements dev.fgf.ui.OverlayScreen.Cu
 		o.addProperty("nonce", UUID.randomUUID().toString());
 		JsonObject r = ask(pipe, 1, o);
 		if (r.has("evt") && r.get("evt").isJsonPrimitive() && "ERROR".equals(r.get("evt").getAsString())) FgfClient.LOG.warn("Discord refused the status: {}", r.get("data"));
+		else if (activity != null) FgfClient.LOG.debug("Discord shows the picture {}", r.has("data") && r.get("data") instanceof JsonObject d && d.get("assets") instanceof JsonObject a ? a.get("large_image") : null);
 	}
 
 	/** Package-visible frame format: op, length, JSON, all little endian. */

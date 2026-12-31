@@ -169,15 +169,15 @@ public final class SetupScreen extends FgfScreen {
 		ui.text(SdfFont.TEXT, T.t("This switches modules on and off. You can change each one later with right shift."), x, y + 24, 9.2f, Theme.MUTED);
 		for (int i = 0; i < Presets.ALL.length; i++) {
 			var p = Presets.ALL[i];
-			float ry = y + 48 + i * 57;
-			boolean sel = i == preset, over = ui.over(x, ry, w, 51);
-			ui.rect(x, ry, w, 51, Theme.R, sel ? Theme.alpha(Theme.accent, 0.28f) : Theme.wash(over ? 0x26 : 0x12));
-			if (sel) ui.ring(x, ry, w, 51, Theme.R, 1.2f, Theme.accent);
-			Icons.draw(ui, p.icon(), x + 15, ry + 16, 19, sel ? Theme.TEXT : Theme.MUTED);
-			ui.text(SdfFont.BOLD, T.t(p.name()), x + 50, ry + 9, 12, Theme.TEXT);
-			if (p.name().equals("Pretty")) ui.right(SdfFont.BOLD, T.t("Recommended"), x + w - 12, ry + 10, 9.5f, Theme.accent);
-			ui.text(SdfFont.TEXT, ui.fit(SdfFont.TEXT, T.t(p.desc()), 9, w - 60), x + 50, ry + 28, 9, Theme.MUTED);
-			if (ui.hot(Ui.id("preset", i), x, ry, w, 51)) {
+			float ry = y + 46 + i * 48;
+			boolean sel = i == preset, over = ui.over(x, ry, w, 43);
+			ui.rect(x, ry, w, 43, Theme.R, sel ? Theme.alpha(Theme.accent, 0.28f) : Theme.wash(over ? 0x26 : 0x12));
+			if (sel) ui.ring(x, ry, w, 43, Theme.R, 1.2f, Theme.accent);
+			Icons.draw(ui, p.icon(), x + 15, ry + 12, 19, sel ? Theme.TEXT : Theme.MUTED);
+			ui.text(SdfFont.BOLD, T.t(p.name()), x + 50, ry + 6, 12, Theme.TEXT);
+			if (i == Presets.PRETTY) ui.right(SdfFont.BOLD, T.t("Recommended"), x + w - 12, ry + 10, 9.5f, Theme.accent);
+			ui.text(SdfFont.TEXT, ui.fit(SdfFont.TEXT, T.t(p.desc()), 9, w - 60), x + 50, ry + 24, 9, Theme.MUTED);
+			if (ui.hot(Ui.id("preset", i), x, ry, w, 43)) {
 				if (preset >= 0) {
 					Config.apply(before);
 					Presets.undo();

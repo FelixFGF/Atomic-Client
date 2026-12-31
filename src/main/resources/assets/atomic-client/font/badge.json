@@ -10,6 +10,15 @@
    ]
   },
   {
+   "type": "bitmap",
+   "file": "atomic-client:font/badge_beta.png",
+   "height": 9,
+   "ascent": 8,
+   "chars": [
+    "\ue0f7"
+   ]
+  },
+  {
    "type": "space",
    "advances": {
     " ": 3

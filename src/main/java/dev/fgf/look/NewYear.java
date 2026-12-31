@@ -22,10 +22,16 @@ public final class NewYear {
 	private NewYear() {
 	}
 
-	public static void register() {
+	/** The three emotes of the scene; the game adds them at start, a test adds them by hand. */
+	public static void emotes() {
+		if (Emotes.get("sparklers") != null) return;
 		Emotes.ALL.add(new Sparklers());
 		Emotes.ALL.add(new Bottle());
 		Emotes.ALL.add(new Rocket());
+	}
+
+	public static void register() {
+		emotes();
 		WorldRenderEvents.START_MAIN.register(ctx -> sparks = 0);
 		Air.add((normal, glow, partial) -> {
 			for (int i = 0; i < sparks; i++) spray(normal, glow, i * 5);

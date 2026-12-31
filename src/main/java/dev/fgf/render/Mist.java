@@ -33,16 +33,18 @@ public final class Mist extends Module implements Air.Effect {
 			.withVertexShader(Identifier.withDefaultNamespace("core/screenquad")).withFragmentShader(FgfClient.id("core/mist")).withUniform("FgfMist", UniformType.UNIFORM_BUFFER)
 			.withSampler("Depth").withBlend(BlendFunction.TRANSLUCENT).withDepthWrite(false).withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
 			.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES).build();
-	private static final int[][] COLORS = {{0, 0}, {0xFF6A4FC0, 0xFF3B2A78}, {0xFFC04F86, 0xFF55224F}, {0xFF3F7FD0, 0xFF1C2F63}, {0xFFBFD8E8, 0xFF8FA9C4}, {0xFFE09A5A, 0xFF8A4A5E}, {0xFF4FA07A, 0xFF1F4A46}, {0xFFA02A30, 0xFF2E0B12}};
-	private final Setting.Choice look = choice("look", "Colours", 1, "Own colours", "Violet", "Rose", "Blue", "Frost", "Evening", "Forest", "Red");
-	private final Setting.Color near = color("near", "Own colour near", 0xFF6A4FC0), far = color("far", "Own colour far", 0xFF3B2A78);
-	private final Setting.Num density = num("density", "Density", 35, 2, 100, 1, "%"), start = num("start", "Begins at", 4, 0, 64, 1, " blocks"), height = num("height", "Height", 60, 4, 200, 2, " blocks"),
-			sky = num("sky", "Over the sky", 80, 0, 100, 5, "%"), move = num("move", "Swirls", 50, 0, 100, 5, "%"), dust = num("dust", "Glowing dust", 60, 0, 160, 10, ""), dustSize = num("dust_size", "Size of the dust", 100, 30, 300, 10, "%");
+	private static final int[][] COLORS = {{0, 0}, {0xFF1F6E96, 0xFF123C55}, {0xFFC04F86, 0xFF55224F}, {0xFF3F7FD0, 0xFF1C2F63}, {0xFFBFD8E8, 0xFF8FA9C4}, {0xFFE09A5A, 0xFF8A4A5E}, {0xFF4FA07A, 0xFF1F4A46}, {0xFFA02A30, 0xFF2E0B12}, {0xFF9DBBDD, 0xFF10192A}};
+	private final Setting.Choice look = choice("look", "Colours", 8, "Own colours", "Violet", "Rose", "Blue", "Frost", "Evening", "Forest", "Red", "Glacier");
+	private final Setting.Color near = color("near", "Own colour on the horizon", 0xFF1F6E96), far = color("far", "Own colour above and near", 0xFF123C55);
+	private final Setting.Num density = num("density", "Density", 45, 2, 100, 1, "%"), start = num("start", "Begins at", 6, 0, 64, 1, " blocks"), height = num("height", "Height", 8, 4, 200, 2, " blocks"),
+			sky = num("sky", "Over the sky", 100, 0, 100, 5, "%"), move = num("move", "Swirls", 70, 0, 100, 5, "%"), dust = num("dust", "Glowing dust", 60, 0, 160, 10, ""), dustSize = num("dust_size", "Size of the dust", 100, 30, 300, 10, "%");
 	private GpuBuffer ubo;
 	private final Matrix4f world = new Matrix4f();
+	private double floor = Double.NaN;
+	private float before;
 
 	public Mist() {
-		super("mist", "Color haze", Category.SKY, Cost.LOW, Risk.SAFE, false, "Dense mist in your colours that swallows terrain and sky, with glowing dust. You see less than without it, never more. Off under water and while a shader pack is active.");
+		super("mist", "Color haze", Category.SKY, Cost.LOW, Risk.SAFE, false, "A bank of haze with drifting clouds in your colours: bright on the horizon, clear around you, with glowing dust. You see less than without it, never more. Off under water and while a shader pack is active.");
 		Air.add(this);
 	}
 
@@ -56,7 +58,7 @@ public final class Mist extends Module implements Air.Effect {
 
 	private boolean hidden() {
 		var mc = Minecraft.getInstance();
-		return !on() || mc.level == null || Skies.shaderPack.getAsBoolean() || dev.fgf.look.Crown.active() || mc.gameRenderer.getMainCamera().getFluidInCamera() != FogType.NONE;
+		return !on() && !Weather.morning() || mc.level == null || Skies.shaderPack.getAsBoolean() || dev.fgf.look.Crown.active() || mc.gameRenderer.getMainCamera().getFluidInCamera() != FogType.NONE;
 	}
 
 	/** Called while the shared effects are collected, so the mist lies under everything that glows. */
@@ -70,14 +72,21 @@ public final class Mist extends Module implements Air.Effect {
 		Project.matrix(world);
 		world.invert();
 		var cam = mc.gameRenderer.getMainCamera().position();
-		int a = color(0), b = color(1);
-		float thick = density.f() / 100, t = Scene.time();
+		boolean own = on(); // else the preset "Morning mist" of the fog changer, in the colour of the sky
+		var fog = Wet.horizon();
+		int a = own ? color(0) : Theme.mix(0xFF000000 | (int) (fog.x * 255) << 16 | (int) (fog.y * 255) << 8 | (int) (fog.z * 255), 0xFF9DBBDD, 0.55f), b = own ? color(1) : Theme.mix(a, 0xFF000000, 0.72f);
+		float thick = own ? density.f() / 100 : 0.45f, t = Scene.time();
+		// the bank lies on the ground below the player and follows slowly, in caves it lies at the feet
+		double ground = Math.min(mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, Mth.floor(cam.x), Mth.floor(cam.z)), cam.y - 1.6);
+		if (ground <= mc.level.getMinY()) ground = Math.min(mc.level.getSeaLevel(), cam.y);
+		floor = Double.isNaN(floor) || Math.abs(floor - ground) > 60 ? ground : floor + (ground - floor) * (1 - Math.exp(-Mth.clamp(t - before, 0, 0.2f) * 1.2));
+		before = t;
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			device.createCommandEncoder().writeToBuffer(ubo.slice(), Std140Builder.onStack(stack, SIZE).putMat4f(world)
 					.putVec4((float) Mth.positiveModulo(cam.x, 4096), (float) cam.y, (float) Mth.positiveModulo(cam.z, 4096), t)
 					.putVec4((a >> 16 & 255) / 255f, (a >> 8 & 255) / 255f, (a & 255) / 255f, thick * thick * 0.16f)
-					.putVec4((b >> 16 & 255) / 255f, (b >> 8 & 255) / 255f, (b & 255) / 255f, sky.f() / 100)
-					.putVec4(start.f(), height.f(), move.f() / 100, (float) (cam.y - mc.level.getSeaLevel())).get());
+					.putVec4((b >> 16 & 255) / 255f, (b >> 8 & 255) / 255f, (b & 255) / 255f, own ? sky.f() / 100 : 1)
+					.putVec4(own ? start.f() : 6, own ? height.f() : 8, Card.level() == 0 ? 0 : own ? move.f() / 100 : 0.7f, (float) (cam.y - floor)).get());
 		}
 		try (RenderPass p = device.createCommandEncoder().createRenderPass(() -> "fgf mist", target.getColorTextureView(), OptionalInt.empty())) {
 			p.setPipeline(PIPE);
@@ -85,6 +94,7 @@ public final class Mist extends Module implements Air.Effect {
 			p.bindTexture("Depth", target.getDepthTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 			p.draw(0, 3);
 		}
+		if (!own) return;
 		// dust stands in the world: a box of 28 blocks around the camera that repeats
 		int light = Theme.mix(a, 0xFFFFFFFF, 0.55f);
 		for (int i = 0; i < dust.i(); i++) {

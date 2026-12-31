@@ -29,6 +29,7 @@ public final class Fx {
 
 	public static void register() {
 		Modules.add(new Trail());
+		Modules.add(new Lines());
 		Modules.add(new Path());
 		Modules.add(new Aura());
 		Modules.add(new Jumps());
@@ -43,6 +44,9 @@ public final class Fx {
 	}
 
 	private abstract static class Effect extends Module implements Air.Effect {
+		/** Belongs to the own body: hidden while the player sits in a car. */
+		private static final java.util.Set<String> BODY = java.util.Set.of("trail", "aura", "jump_rings", "footprints", "path_trace");
+
 		Effect(String id, String name, Cost cost, boolean on, String desc) {
 			super(id, name, Category.COSMETICS, cost, Risk.SAFE, on, desc);
 			group("Effects");
@@ -52,7 +56,7 @@ public final class Fx {
 		@Override
 		public final void draw(Air normal, Air glow, float partial) {
 			var mc = Minecraft.getInstance();
-			if (!on() || mc.player == null || mc.player.isSpectator()) return;
+			if (!on() || mc.player == null || mc.player.isSpectator() || BODY.contains(id) && dev.fgf.cars.Cars.active()) return;
 			Vec3 cam = mc.gameRenderer.getMainCamera().position();
 			paint(mc, normal, glow, partial, cam);
 		}
@@ -134,8 +138,10 @@ public final class Fx {
 
 	private static final class Trail extends Effect {
 		private final Setting.Choice look = choice("palette", "Colours", season(), PALETTES);
-		private final Setting.Color own = color("color", "Own colour", 0xFF8876F2);
+		private final Setting.Color own = color("color", "Own colour", 0xFF00C8FF);
 		private final Setting.Num bands = num("bands", "Ribbons", 3, 1, 5, 1, ""), length = num("length", "Length", 24, 6, 60, 2, " steps"), width = num("width", "Width", 0.10, 0.03, 0.4, 0.01, "");
+		private final Setting.Choice shape = choice("shape", "Shape", 0, "Ribbons", "Veil of light");
+		private final Setting.Num tall = num("tall", "Height of the veil", 1.2, 0.3, 2.5, 0.1, " blocks");
 		private final Setting.Bool first = bool("first", "Also in first person", false);
 		private final double[][] at = new double[64][3];
 		private int head;
@@ -154,11 +160,45 @@ public final class Fx {
 			at[head][2] = p.getZ();
 		}
 
+		/** Two sheets of light from the ground up, bright below and gone at the top. */
+		private void veil(Air g, net.minecraft.world.entity.player.Player p, float partial, Vec3 cam, int n) {
+			for (int side = -1; side <= 1; side += 2) {
+				double lx = Mth.lerp(partial, p.xo, p.getX()), ly = Mth.lerp(partial, p.yo, p.getY()), lz = Mth.lerp(partial, p.zo, p.getZ());
+				float ox = 0, oz = 0;
+				for (int i = 1; i < n; i++) {
+					double[] q = at[Math.floorMod(head - i, at.length)];
+					double dx = q[0] - lx, dy = q[1] - ly, dz = q[2] - lz, len = Math.sqrt(dx * dx + dz * dz);
+					if (dx * dx + dy * dy + dz * dz > 36 || q[0] == 0 && q[2] == 0) break;
+					float nx = len < 1e-3 ? ox : (float) (-dz / len) * 0.28f * side, nz = len < 1e-3 ? oz : (float) (dx / len) * 0.28f * side;
+					if (i == 1) {
+						ox = nx;
+						oz = nz;
+					}
+					float a0 = 1 - (i - 1f) / n, a1 = 1 - (float) i / n, h0 = tall.f() * (0.35f + 0.65f * a0) * (0.85f + 0.15f * Mth.sin(i * 1.3f)), h1 = tall.f() * (0.35f + 0.65f * a1) * (0.85f + 0.15f * Mth.sin(i * 1.3f + 1.3f));
+					int c = palette(look.v, (float) i / n, own.v), low0 = Theme.alpha(c, a0 * 0.5f), low1 = Theme.alpha(c, a1 * 0.5f), top = Theme.alpha(c, 0);
+					float x0 = (float) (lx - cam.x) + ox, y0 = (float) (ly - cam.y) + 0.03f, z0 = (float) (lz - cam.z) + oz, x1 = (float) (q[0] - cam.x) + nx, y1 = (float) (q[1] - cam.y) + 0.03f, z1 = (float) (q[2] - cam.z) + nz;
+					g.vertex(x0, y0, z0, 0, 0, low0, Air.SOLID);
+					g.vertex(x0, y0 + h0, z0, 0, 0, top, Air.SOLID);
+					g.vertex(x1, y1 + h1, z1, 0, 0, top, Air.SOLID);
+					g.vertex(x1, y1, z1, 0, 0, low1, Air.SOLID);
+					lx = q[0];
+					ly = q[1];
+					lz = q[2];
+					ox = nx;
+					oz = nz;
+				}
+			}
+		}
+
 		@Override
 		void paint(Minecraft mc, Air normal, Air glow, float partial, Vec3 cam) {
 			if (!first.v && mc.options.getCameraType().isFirstPerson()) return;
 			var p = mc.player;
 			int n = length.i(), count = bands.i();
+			if (shape.v == 1) {
+				veil(glow, p, partial, cam, n);
+				return;
+			}
 			for (int b = 0; b < count; b++) {
 				float h = 0.25f + 1.25f * (count == 1 ? 0.5f : b / (count - 1f)), w = width.f();
 				int c = palette(look.v, count == 1 ? 0 : b / (float) count, own.v);
@@ -173,6 +213,173 @@ public final class Fx {
 					ly = q[1];
 					lz = q[2];
 				}
+			}
+		}
+	}
+
+	/** Lights that run along the edges of the blocks: some blocks straight, a corner, some blocks straight, with a fading tail. */
+	private static final class Lines extends Effect {
+		private static final int CORNERS = 7;
+		private final Setting.Num amount = num("amount", "Amount", 120, 4, 240, 4, ""), reach = num("reach", "Distance", 44, 24, 120, 4, " blocks"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x"), size = num("size", "Size", 100, 30, 300, 10, "%");
+		private final Setting.Num tail = num("tail", "Length of the tail", 9, 2, 24, 1, " blocks");
+		private final Setting.Choice look = choice("palette", "Colours", 0, PALETTES);
+		private final Setting.Color own = color("color", "Own colour", 0xFF7FDCFF);
+		private final Setting.Bool cubes = bool("cubes", "Glowing cubes", true);
+		private final Run[] runs = new Run[240];
+		private final java.util.Random random = new java.util.Random();
+		private final net.minecraft.core.BlockPos.MutableBlockPos at = new net.minecraft.core.BlockPos.MutableBlockPos();
+		private Object level;
+
+		/** One light. The corners it came through, newest first, all on corners of blocks. */
+		private static final class Run {
+			final double[] x = new double[CORNERS], y = new double[CORNERS], z = new double[CORNERS];
+			int known, dx, dy, dz, left; // direction and blocks until the next corner
+			float gone, was, pace, shown, before; // way since the last corner now and one tick ago, blocks per tick, fade
+			boolean ends, low;
+		}
+
+		Lines() {
+			super("flying_lines", "Flying lines", Cost.LOW, false, "Lights that run along the edges of the blocks around you, straight on and round corners, with glowing nodes and a fading tail.");
+			for (int i = 0; i < runs.length; i++) runs[i] = new Run();
+		}
+
+		private boolean free(double x, double y, double z) {
+			return !Minecraft.getInstance().level.getBlockState(at.set(Mth.floor(x), Mth.floor(y), Mth.floor(z))).canOcclude();
+		}
+
+		private static double ground(double x, double z) {
+			return Minecraft.getInstance().level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
+		}
+
+		private void start(Run r, Vec3 me, int i) {
+			double a = random.nextDouble() * Math.PI * 2, far = 4 + (reach.v - 4) * Math.sqrt(random.nextDouble());
+			double x = Math.floor(me.x + Math.cos(a) * far), z = Math.floor(me.z + Math.sin(a) * far), low = ground(x, z);
+			if (low > me.y + 12) low = Math.floor(me.y); // under a roof or in a cave
+			r.low = i % 3 == 0; // every third one stays on the ground
+			r.known = 1;
+			r.x[0] = x;
+			r.y[0] = low + (r.low ? 0 : 1 + random.nextInt(4) * random.nextInt(5));
+			r.z[0] = z;
+			r.pace = 0.10f + 0.22f * random.nextFloat();
+			r.shown = r.before = r.gone = r.was = 0;
+			r.dx = r.dy = r.dz = 0;
+			r.ends = false;
+			turn(r);
+		}
+
+		/** Next stretch: across the last one, never back, and only where there is air. */
+		private void turn(Run r) {
+			for (int k = 0; k < 6; k++) {
+				int axis = random.nextInt(r.low ? 2 : 3), sign = random.nextBoolean() ? 1 : -1;
+				int dx = axis == 0 ? sign : 0, dz = axis == 1 ? sign : 0, dy = axis == 2 ? sign : 0;
+				if (r.dx * dx + r.dy * dy + r.dz * dz != 0) continue;
+				int len = dy != 0 ? 1 + random.nextInt(4) : 2 + random.nextInt(6);
+				double x = r.x[0], y = r.y[0], z = r.z[0];
+				int ok = 0;
+				while (ok < len && free(x + dx * (ok + 1), y + dy * (ok + 1) + 0.1, z + dz * (ok + 1))) {
+					if (r.low && ok > 0 && free(x + dx * (ok + 1), y - 0.5, z + dz * (ok + 1))) break; // the edge of a step
+					ok++;
+				}
+				if (ok == 0 || dy > 0 && y + ok > ground(x, z) + 14) continue;
+				r.dx = dx;
+				r.dy = dy;
+				r.dz = dz;
+				r.left = ok;
+				return;
+			}
+			r.ends = true;
+			r.left = 1;
+		}
+
+		@Override
+		public void tick() {
+			var mc = Minecraft.getInstance();
+			if (!on() || mc.level == null || mc.player == null) return;
+			Vec3 me = mc.player.position();
+			boolean fresh = level != mc.level;
+			level = mc.level;
+			int n = amount.i() * dev.fgf.perf.Adaptive.percent() / 100;
+			for (int i = 0; i < n; i++) {
+				Run r = runs[i];
+				double ax = r.x[0] - me.x, az = r.z[0] - me.z, away = Math.max(Math.abs(ax), Math.abs(az));
+				if (fresh || r.known == 0 || away > reach.v * 1.6 || r.ends && r.shown <= 0) {
+					start(r, me, i);
+					continue;
+				}
+				r.before = r.shown;
+				r.shown = Mth.clamp(r.shown + (r.ends || away > reach.v ? -0.05f : 0.05f), 0, 1);
+				r.was = r.gone;
+				if (r.ends) continue;
+				r.gone += r.pace * speed.f();
+				if (r.gone < r.left) continue;
+				for (int k = CORNERS - 1; k > 0; k--) {
+					r.x[k] = r.x[k - 1];
+					r.y[k] = r.y[k - 1];
+					r.z[k] = r.z[k - 1];
+				}
+				r.x[0] += r.dx * r.left;
+				r.y[0] += r.dy * r.left;
+				r.z[0] += r.dz * r.left;
+				r.known = Math.min(CORNERS, r.known + 1);
+				r.gone = r.was = 0;
+				turn(r);
+			}
+		}
+
+		@Override
+		void paint(Minecraft mc, Air normal, Air glow, float partial, Vec3 cam) {
+			float s = size.f() / 100, t = Scene.time(), whole = tail.f();
+			int n = Math.max(1, amount.i() * dev.fgf.perf.Adaptive.percent() / 100);
+			for (int i = 0; i < n; i++) {
+				Run r = runs[i];
+				float show = Mth.lerp(partial, r.before, r.shown), go = Mth.lerp(partial, r.was, r.gone);
+				if (r.known == 0 || show <= 0.01f) continue;
+				float x = (float) (r.x[0] - cam.x) + r.dx * go, y = (float) (r.y[0] - cam.y) + r.dy * go + 0.04f, z = (float) (r.z[0] - cam.z) + r.dz * go, far = Mth.sqrt(x * x + y * y + z * z);
+				show *= Mth.clamp((far - 1.2f) / 2.5f, 0, 1); // not in the face
+				int color = palette(look.v, i * 0.7548777f % 1, own.v), white = Theme.mix(color, 0xFFFFFFFF, 0.55f);
+				float thick = (i % 7 == 0 ? 0.055f : 0.022f) * s, way = 0;
+				if (cubes.v && i % 4 == 3) cube(glow, x, y, z, 0.13f * s, t * 0.6f + i, Theme.alpha(color, show * 0.8f));
+				else glow.billboard(x, y, z, (0.16f + far * 0.006f) * s, 0, Theme.alpha(white, show), Air.DOT + 0.9f);
+				for (int k = 0; k < r.known && way < whole; k++) {
+					float qx = (float) (r.x[k] - cam.x), qy = (float) (r.y[k] - cam.y) + 0.04f, qz = (float) (r.z[k] - cam.z), len = Math.abs(qx - x) + Math.abs(qy - y) + Math.abs(qz - z);
+					if (len < 1e-3f) continue;
+					float part = Math.min(1, (whole - way) / len), a0 = 1 - way / whole, a1 = Math.max(0, 1 - (way + len) / whole);
+					qx = x + (qx - x) * part;
+					qy = y + (qy - y) * part;
+					qz = z + (qz - z) * part;
+					float w0 = Math.max(thick, Mth.sqrt(x * x + y * y + z * z) * 0.0011f), w1 = Math.max(thick, Mth.sqrt(qx * qx + qy * qy + qz * qz) * 0.0011f); // never thinner than about a pixel
+					line(glow, x, y, z, qx, qy, qz, w0, w1, Theme.alpha(white, a0 * show), Theme.alpha(color, a1 * show));
+					if (part == 1) glow.billboard(qx, qy, qz, (0.07f + far * 0.0028f) * s, 0, Theme.alpha(white, a1 * show), Air.DOT + 0.9f);
+					way += len;
+					x = qx;
+					y = qy;
+					z = qz;
+				}
+			}
+		}
+
+		/** A thin strip that turns its flat side to the eye. The eye is at 0, 0, 0. */
+		private static void line(Air g, float x0, float y0, float z0, float x1, float y1, float z1, float w0, float w1, int c0, int c1) {
+			float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, sx = dy * z0 - dz * y0, sy = dz * x0 - dx * z0, sz = dx * y0 - dy * x0, l = Mth.sqrt(sx * sx + sy * sy + sz * sz);
+			if (l < 1e-4f) return;
+			sx /= l;
+			sy /= l;
+			sz /= l;
+			g.vertex(x0 + sx * w0, y0 + sy * w0, z0 + sz * w0, 0, 1, c0, Air.RIBBON);
+			g.vertex(x0 - sx * w0, y0 - sy * w0, z0 - sz * w0, 0, -1, c0, Air.RIBBON);
+			g.vertex(x1 - sx * w1, y1 - sy * w1, z1 - sz * w1, 0, -1, c1, Air.RIBBON);
+			g.vertex(x1 + sx * w1, y1 + sy * w1, z1 + sz * w1, 0, 1, c1, Air.RIBBON);
+		}
+
+		private static final org.joml.Matrix4f M = new org.joml.Matrix4f();
+		private static final org.joml.Vector3f V = new org.joml.Vector3f();
+
+		private static void cube(Air g, float x, float y, float z, float r, float turn, int color) {
+			M.translation(x, y, z).rotateY(turn).rotateX(turn * 0.7f).scale(r);
+			for (int f = 0; f < 6; f++) for (int k = 0; k < 4; k++) {
+				float u = k == 0 || k == 3 ? -1 : 1, w = k < 2 ? -1 : 1, o = f % 2 == 0 ? 1 : -1;
+				M.transformPosition(f < 2 ? o : u, f < 2 ? u : f < 4 ? o : w, f < 4 ? w : o, V);
+				g.vertex(V.x, V.y, V.z, 0, 0, color, Air.SOLID);
 			}
 		}
 	}
@@ -235,8 +442,8 @@ public final class Fx {
 
 	private static final class Aura extends Effect {
 		private final Setting.Choice kind = choice("kind", "Style", 0, "Orbit", "Flames", "Snow globe", "Rings");
-		private final Setting.Choice look = choice("palette", "Colours", season(), PALETTES);
-		private final Setting.Color own = color("color", "Own colour", 0xFF8876F2);
+		private final Setting.Choice look = choice("palette", "Colours", 2, PALETTES);
+		private final Setting.Color own = color("color", "Own colour", 0xFF00C8FF);
 		private final Setting.Num size = num("size", "Size", 1, 0.5, 2, 0.1, "x");
 		private final Setting.Bool first = bool("first", "Also in first person", false);
 
@@ -270,7 +477,7 @@ public final class Fx {
 
 	private static final class Jumps extends Effect implements dev.fgf.ui.OverlayScreen.Custom {
 		private final Setting.Choice look = choice("palette", "Colours", season(), PALETTES);
-		private final Setting.Color own = color("color", "Own colour", 0xFF8876F2);
+		private final Setting.Color own = color("color", "Own colour", 0xFF00C8FF);
 		private final Setting.Num size = num("size", "Size", 1.6, 0.5, 5, 0.1, " blocks");
 		private final Setting.Choice shape = choice("shape", "Style", 0, "Ring", "Atom", "Waves", "Star", "Snowflake", "Light column");
 		private final Setting.Num time = num("time", "Length", 0.8, 0.3, 2.5, 0.1, " s"), light = num("light", "Brightness", 90, 10, 100, 5, "%");
@@ -435,14 +642,14 @@ public final class Fx {
 	private static final class Hits extends Module implements dev.fgf.ui.OverlayScreen.Custom {
 		private final Setting.Choice shape = choice("shape", "Style", 0, "Sparks", "Atoms", "Snow", "Hearts of light", "Shards", "Spiral");
 		private final Setting.Choice look = choice("palette", "Colours", season(), PALETTES);
-		private final Setting.Color own = color("color", "Own colour", 0xFF8876F2);
+		private final Setting.Color own = color("color", "Own colour", 0xFF00C8FF);
 		private final Setting.Num amount = num("amount", "Sparks", 14, 4, 40, 2, "");
 		private final Setting.Bool finish = bool("finish", "Firework when it falls", true);
 		private LivingEntity target;
 		private int since;
 
 		Hits() {
-			super("hit_fx", "Hit effects", Category.COSMETICS, Cost.LOW, Risk.SAFE, true, "Sparks where your own hit lands. Drawn only, damage and timing are vanilla.");
+			super("hit_fx", "Hit effects", Category.COSMETICS, Cost.LOW, Risk.SAFE, false, "Sparks where your own hit lands. Drawn only, damage and timing are vanilla.");
 			group("Effects");
 			AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 				if (on() && level.isClientSide() && player == Minecraft.getInstance().player && entity instanceof LivingEntity l) {
@@ -552,7 +759,7 @@ public final class Fx {
 		private final Setting.Num amount = num("amount", "Amount", 14, 2, 60, 1, ""), size = num("size", "Size", 1, 0.4, 3, 0.1, "x"), wide = num("wide", "Distance", 0.6, 0.3, 2, 0.05, " blocks"),
 				high = num("high", "Height", 0.2, 0.05, 2, 0.05, " blocks"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x"), bright = num("bright", "Brightness", 75, 10, 100, 5, " %");
 		private final Setting.Choice look = choice("palette", "Colours", 0, PALETTES);
-		private final Setting.Color own = color("color", "Own colour", 0xFFB7A8FF);
+		private final Setting.Color own = color("color", "Own colour", 0xFF8FE3FF);
 		private final Setting.Bool first = bool("first", "Also in first person", false);
 
 		Feet() {
@@ -564,7 +771,7 @@ public final class Fx {
 			for (var p : mc.level.players()) {
 				boolean me = p == mc.player;
 				if (who.v == 0 && !dev.fgf.social.Badge.owner(p.getUUID()) || who.v == 1 && !me || who.v == 2 && dev.fgf.look.Wear.of(p) == null) continue;
-				if (p.isInvisible() || p.isSpectator() || p.distanceToSqr(cam) > 48 * 48 || me && !first.v && mc.options.getCameraType().isFirstPerson()) continue;
+				if (p.isInvisible() || p.isSpectator() || p.distanceToSqr(cam) > 48 * 48 || me && (dev.fgf.cars.Cars.active() || !first.v && mc.options.getCameraType().isFirstPerson())) continue;
 				lights(glow, p, partial, cam);
 			}
 		}
@@ -590,7 +797,7 @@ public final class Fx {
 		private static final int MAX = 160;
 		private final Setting.Num stay = num("stay", "Stay for", 5, 1, 20, 0.5, " s"), size = num("size", "Size", 1, 0.5, 2, 0.1, "x"), bright = num("bright", "Brightness", 70, 10, 100, 5, " %");
 		private final Setting.Choice look = choice("palette", "Colours", 0, PALETTES);
-		private final Setting.Color own = color("color", "Own colour", 0xFFB7A8FF);
+		private final Setting.Color own = color("color", "Own colour", 0xFF8FE3FF);
 		private final double[][] at = new double[MAX][5]; // x, y, z, direction, time
 		private int next;
 		private double lastX, lastZ;
@@ -703,7 +910,7 @@ public final class Fx {
 	}
 
 	private static final class Dust extends Effect {
-		private final Setting.Choice kind = choice("kind", "Style", Season.date() ? 1 : 0, "Fireflies", "Snow glitter", "Embers", "Colourful dots");
+		private final Setting.Choice kind = choice("kind", "Style", Season.date() ? 1 : 0, "Fireflies", "Snow glitter", "Embers", "Colourful dots", "Star specks and pixels");
 		private final Setting.Num amount = num("amount", "Amount", 90, 20, 400, 10, "");
 
 		Dust() {
@@ -722,8 +929,13 @@ public final class Fx {
 					case 0 -> 0xFFE8FF7A;
 					case 1 -> 0xFFE6F4FF;
 					case 2 -> 0xFFFF8A3A;
+					case 4 -> i % 3 == 0 ? 0xFF2E7BFF : 0xFFE8F6FF;
 					default -> 0xFF000000 | Mth.hsvToRgb(a, 0.6f, 1);
 				};
+				if (kind.v == 4 && i % 3 == 0) { // small blue pixels between the white specks
+					Lines.cube(glow, x, y, z, 0.035f, t * 0.8f + i, Theme.alpha(col, Mth.clamp(edge * 3, 0, 1) * 0.8f));
+					continue;
+				}
 				glow.billboard(x, y, z, kind.v == 1 ? 0.03f : 0.055f, 0, Theme.alpha(col, Mth.clamp(edge * 3, 0, 1) * blink), Air.DOT + 0.9f);
 			}
 		}
@@ -738,7 +950,7 @@ public final class Fx {
 	public static final class Crystals extends Module {
 		public static Crystals self;
 		public final Setting.Choice kind = choice("kind", "Style", 5, "Ornament", "Snowflake", "Atomic coin", "Disco ball", "Note", "Clear glass", "Light frame");
-		public final Setting.Color color = color("color", "Colour of glass and frame", 0xFFB7A8FF);
+		public final Setting.Color color = color("color", "Colour of glass and frame", 0xFF8FE3FF);
 		public final Setting.Num clear = num("clear", "How solid", 45, 10, 100, 5, "%");
 		public final Setting.Bool base = bool("base", "Show the stone base", true);
 		/** Own kinds that use the shape of the game. */

@@ -19,6 +19,12 @@ public abstract class MouseHandlerMixin {
 	@Inject(method = "onButton", at = @At("HEAD"))
 	private void fgf$count(long window, MouseButtonInfo button, int action, CallbackInfo ci) {
 		if (action == 1 && Minecraft.getInstance().screen == null) Clicks.press(button.button());
+		dev.fgf.audio.KeySounds.button(button.button(), action);
+	}
+
+	@Inject(method = "onScroll", at = @At("HEAD"), require = 1)
+	private void fgf$tick(long window, double dx, double dy, CallbackInfo ci) {
+		if (dy != 0) dev.fgf.audio.KeySounds.scroll();
 	}
 
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)

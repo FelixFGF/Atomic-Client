@@ -20,6 +20,12 @@ public abstract class ClientLevelMixin {
 		Extras.real = false;
 	}
 
+	/** Hits stay readable, also with the particles of the game on "Minimal". */
+	@org.spongepowered.asm.mixin.injection.ModifyVariable(method = "doAddParticle", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private boolean fgf$hits(boolean always, net.minecraft.core.particles.ParticleOptions kind) {
+		return always || Extras.Particles.hit(kind.getType());
+	}
+
 	/** Rubble and smoke around an explosion, only if the player wants to see it. */
 	@WrapMethod(method = "trackExplosionEffects")
 	private void fgf$rubble(Vec3 at, float radius, int blocks, WeightedList<ExplosionParticleInfo> kinds, Operation<Void> original) {

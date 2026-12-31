@@ -4,6 +4,7 @@ import dev.fgf.FgfClient;
 import dev.fgf.core.Category;
 import dev.fgf.core.Module;
 import dev.fgf.core.Setting;
+import dev.fgf.core.T;
 import dev.fgf.look.Wear;
 import dev.fgf.ui.Theme;
 import net.minecraft.client.Minecraft;
@@ -18,11 +19,16 @@ import java.util.UUID;
 public final class Badge extends Module {
 	public static final int DEVELOPER = 9;
 	public static final String[] RANKS = {"", "Supporter", "VIP", "Nucleus", "Co-Creator", "Creator"};
+	/** What each rank gives, same length as RANKS; the developer page reads it, and a test keeps the three lists together. */
+	public static final String[] INFO = {"", "Own cape, spark over the head and teal name", "Everything of Supporter, plus gold cape, crown and golden name", "Everything of VIP, plus the cape of the inner circle and orbiting lights", "Has a say in what comes next: own sign, cape and idea bulb", "Creator of the programme: own cape and orange name"};
+	/** The sign of the beta testers is a pill of the client: blue, with the atom and BETA, no text prefix that could be taken for a rank of the server. */
+	public static final String BETA_TIP = "Atomic Client beta tester";
+	public static final float PILL_W = 25, PILL_H = 9;
 	public static final int[] COLORS = {0xFFFFFFFF, 0xFF5AD1B0, 0xFFF2BB4A, 0xFFFF7A9C, 0xFF6FB8FF, 0xFFFF9F4A};
 	private static final FontDescription FONT = new FontDescription.Resource(FgfClient.id("badge"));
 	public static Badge module;
 	private final Setting.Bool friends = bool("friends", "Mark friends", true), own = bool("own_name", "My own name in third person", true);
-	private static final int COLOR = 0xB7A8FF;
+	private static final int COLOR = 0x8FE3FF;
 
 	public Badge() {
 		super("badge", "Atomic badge", Category.SOCIAL, Cost.NONE, Risk.SAFE, true, "A small atom in front of the name shows who uses Atomic Client. Only you and other Atomic users see it. It always stays on, so everybody can trust it.");
@@ -66,21 +72,23 @@ public final class Badge extends Module {
 		boolean friend = module.friends.v && Relay.FRIENDS.containsKey(id), known = user(id) != null;
 		if (!friend && !known) return c;
 		var out = Component.empty();
-		Component tail = null;
 		if (known) out.append(Component.literal("\uE0F1 ").withStyle(Style.EMPTY.withFont(FONT).withColor(owner(id) ? Theme.logo & 0xFFFFFF : COLOR)));
 		if (owner(id)) out.append(Component.literal("\uE0F2 ").withStyle(Style.EMPTY.withFont(FONT).withColor(0xFFC447)));
 		int r = ranks(id);
 		if (r > 0) out.append(Component.literal((char) (0xE0F2 + Math.min(r, 4)) + " ").withStyle(Style.EMPTY.withFont(FONT).withColor(COLORS[r] & 0xFFFFFF)));
+		if (known && Progress.betaOf(user(id))) out.append(Component.literal("\uE0F7 ").withStyle(Style.EMPTY.withFont(FONT).withColor(0xFFFFFF).withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(T.t(BETA_TIP))))));
 		if (friend) out.append(Component.literal("★ ").withStyle(Style.EMPTY.withColor(0xE9C46A)));
-		if (!overHead && known) { // a small level behind the name in the player list
-			int lv = Progress.levelOf(user(id));
-			if (lv > 0) tail = Component.literal(" " + lv).withStyle(Style.EMPTY.withColor(0x00C8FF));
-		}
-		if (owner(id)) out.append(Component.literal(c.getString()).withStyle(Style.EMPTY.withColor(0xB7A8FF)));
+		if (owner(id)) out.append(Component.literal(c.getString()).withStyle(Style.EMPTY.withColor(0x8FE3FF)));
 		else if (r > 0) out.append(Component.literal(c.getString()).withStyle(Style.EMPTY.withColor(COLORS[r] & 0xFFFFFF)));
 		else out.append(c);
-		if (tail != null) out.append(tail);
 		return out;
+	}
+
+	/** The pill in a menu, h high. Returns its width. */
+	public static float pill(dev.fgf.ui.Draw u, float x, float y, float h) {
+		float w = h * PILL_W / PILL_H;
+		dev.fgf.ui.Art.draw(u, "font/badge_beta", x, y, w, h, 0, 0xFFFFFFFF);
+		return w;
 	}
 
 	private static int ranks(UUID id) {

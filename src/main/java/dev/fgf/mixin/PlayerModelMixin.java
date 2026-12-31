@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerModelMixin {
 	@Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("TAIL"))
 	private void fgf$pose(AvatarRenderState state, CallbackInfo ci) {
-		PlayerLook.pose((PlayerModel) (Object) this, state);
+		var worn = state.getData(dev.fgf.look.Outfit.KEY);
+		if (worn != null && worn.menu) ((PlayerModel) (Object) this).head.visible = true;
+		if (!dev.fgf.cars.Cars.pose((PlayerModel) (Object) this, state)) PlayerLook.pose((PlayerModel) (Object) this, state);
 	}
 }

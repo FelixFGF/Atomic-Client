@@ -17,7 +17,7 @@ public final class EffectParticles extends Module {
 	private final Setting.Choice show = choice("show", "Show", 0, "All", "Not around me", "None");
 	private final Setting.Num size = num("size", "Size", 100, 20, 200, 5, "%"), opacity = num("opacity", "Opacity", 100, 10, 100, 5, "%"), amount = num("amount", "Amount", 100, 10, 100, 5, "%");
 	private final Setting.Choice colour = choice("colour_mode", "Colour from", 0, "The effect", "My choice");
-	private final Setting.Color own = color("own_colour", "Own colour", 0xFF9D8CFF);
+	private final Setting.Color own = color("own_colour", "Own colour", 0xFF6FDDFF);
 
 	EffectParticles() {
 		super("effect_particles", "Effect particles", Category.HUD, Cost.NONE, Risk.SAFE, false, "Changes the swirls of potion effects: hide them, or set amount, size, opacity and colour.");
@@ -31,8 +31,10 @@ public final class EffectParticles extends Module {
 
 	/** True when this particle is not to be made at all. */
 	public boolean hides(ParticleType<?> t, double x, double y, double z) {
-		if (!on() || !effect(t)) return false;
+		if (!effect(t)) return false;
 		var p = Minecraft.getInstance().player;
+		if (p != null && dev.fgf.cars.Cars.active() && p.getEyePosition().distanceToSqr(x, y, z) < 9) return true; // nothing swirls inside the car
+		if (!on()) return false;
 		// around the own head they fill the view in first person
 		if (show.v == 2 || show.v == 1 && p != null && p.getEyePosition().distanceToSqr(x, y, z) < 4) return true;
 		return Math.random() * 100 >= amount.v;

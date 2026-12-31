@@ -35,7 +35,7 @@ public final class Relay extends Module implements WebSocket.Listener {
 	public record Friend(UUID id, String name, boolean online, String server) {
 	}
 
-	/** kind: friend, server, party, world, knock, offer. */
+	/** kind: friend, server, party, world, knock, offer, emote. */
 	public record Request(String kind, UUID id, String name, String server) {
 		public String text() {
 			if (kind.equals("offer")) {
@@ -80,6 +80,39 @@ public final class Relay extends Module implements WebSocket.Listener {
 
 	public static void askRanks() {
 		module.send("RANKS");
+	}
+
+	/** One row of the developer page: what the relay knows of a player. */
+	public record Person(String name, boolean online, int rank, int level, int xp, int tier, boolean premium, boolean beta, String discord) {
+	}
+
+	/** Answer to the last search of the developer page, only the maker of the client gets it. */
+	public static volatile List<Person> people = List.of();
+	private static String peopleFor = "";
+
+	public static void askPeople(String query) {
+		peopleFor = query;
+		if (connected()) module.send("PEOPLE", query);
+	}
+
+	/** Changes one thing of a player: level, xp (plus or minus), tier, premium, beta (0 or 1) or unlock. The relay checks the account and every value. */
+	public static void admin(String name, String field, String value) {
+		if (!connected()) {
+			Toasts.bad(T.t("Not connected to the relay. Try again in a moment."));
+			return;
+		}
+		module.send("ADMIN", name, field, value);
+	}
+
+	/** One answer row, null when it is not a person. */
+	static Person person(String row) {
+		String[] p = row.split(",", -1);
+		if (p.length != 9 || !p[0].matches("\\w{2,16}")) return null;
+		try {
+			return new Person(p[0], p[1].equals("1"), Math.max(0, Math.min(Integer.parseInt(p[2]), 9)), Integer.parseInt(p[3]), Integer.parseInt(p[4]), Integer.parseInt(p[5]), p[6].equals("1"), p[7].equals("1"), p[8]);
+		} catch (NumberFormatException e) {
+			return null;
+		}
 	}
 
 	public static void setRank(String name, int to) {
@@ -173,6 +206,7 @@ public final class Relay extends Module implements WebSocket.Listener {
 
 	@Override
 	public void tick() {
+		dev.fgf.core.Safe.run("cars of others", CarLink::tick);
 		Bigs.tick();
 		Spectate.tick();
 		if (++ticks % 5 != 0) return;
@@ -211,6 +245,7 @@ public final class Relay extends Module implements WebSocket.Listener {
 			return;
 		}
 		busy = true;
+		part.setLength(0); // half a message of the old line
 		state = "Connecting";
 		http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(8)).buildAsync(u, this).whenCompleteAsync((ws, e) -> {
 			busy = false;
@@ -308,6 +343,20 @@ public final class Relay extends Module implements WebSocket.Listener {
 		return host.matches("[0-9.]+|.*:.*|localhost|") ? "" : address;
 	}
 
+	/** Is the line free? What is new every moment waits for that, or old news would pile up. */
+	boolean idle() {
+		return ready && sending.isDone();
+	}
+
+	/** Asks the players who stand near into the emote that was just started. */
+	public static void gather() {
+		if (!connected() || !dev.fgf.look.Emotes.shared(Wear.own.emote)) return;
+		String look = Wear.own.encode();
+		if (!look.equals(module.sentLook)) module.send("LOOK", module.sentLook = look); // the relay must know the emote first
+		module.send("GATHER");
+		Toasts.info(T.t("Players near you are invited"));
+	}
+
 	/** Sends only what changed. */
 	private void push() {
 		var mc = Minecraft.getInstance();
@@ -356,7 +405,11 @@ public final class Relay extends Module implements WebSocket.Listener {
 		Map<UUID, String> list = new LinkedHashMap<>();
 		for (String e : friends.split(";")) {
 			String[] p = e.split(",");
-			if (p.length == 2) list.put(UUID.fromString(p[0]), p[1]);
+			if (p.length == 2) try {
+				list.put(UUID.fromString(p[0]), p[1]);
+			} catch (IllegalArgumentException broken) {
+				// one broken entry does not cost the whole list
+			}
 		}
 		java.util.Set<String> wanted = new java.util.LinkedHashSet<>(java.util.Arrays.asList(sent.split(";")));
 		wanted.remove("");
@@ -511,6 +564,7 @@ public final class Relay extends Module implements WebSocket.Listener {
 			case "party" -> module.send("PARTY", "join", r.id);
 			case "world" -> Host.knock(r.id);
 			case "knock" -> Host.letIn(r.id);
+			case "emote" -> module.send("JOIN", r.id);
 			case "offer" -> Share.take(r.id, r.server);
 			default -> dev.fgf.menu.Servers.join(new dev.fgf.menu.MenuScreen(), new net.minecraft.client.multiplayer.ServerData(r.server, r.server, net.minecraft.client.multiplayer.ServerData.Type.OTHER));
 		}
@@ -527,6 +581,7 @@ public final class Relay extends Module implements WebSocket.Listener {
 			}
 			case "WELCOME" -> {
 				ready = true;
+				CarLink.reset();
 				unofficial = false;
 				fails = 0;
 				state = "Connected";
@@ -572,17 +627,40 @@ public final class Relay extends Module implements WebSocket.Listener {
 				}
 				l.sort((p, q) -> p.rank != q.rank ? q.rank - p.rank : p.name.compareToIgnoreCase(q.name));
 				ranked = l;
+				if (devPage != null) askPeople(peopleFor);
 				if (giving == null) return; // the answer to a change, so it really arrived
 				Ranked now = l.stream().filter(r -> r.name.equalsIgnoreCase(giving)).findFirst().orElse(null);
 				Toasts.good(giving + ": " + (now == null ? T.t("no rank any more") : Badge.RANKS[now.rank]));
 				giving = null;
+			}
+			case "PEOPLE" -> {
+				List<Person> l = new ArrayList<>();
+				if (a.length > 1) for (String m : a[1].split(";")) {
+					Person p = person(m);
+					if (p != null) l.add(p);
+				}
+				people = l;
+			}
+			case "ADMIN" -> {
+				if (a[2].startsWith("!")) {
+					Toasts.bad(a[1] + ": " + T.t("not found, nothing saved"));
+					return;
+				}
+				Progress.refreshSoon();
+				Toasts.good(a[1] + ": " + T.t("saved"));
+				askPeople(peopleFor);
 			}
 			case "USER" -> {
 				UUID id = UUID.fromString(a[1]);
 				USERS.put(id, a[2]);
 				Outfit o = Outfit.decode(a[3], Wear.OTHERS.get(id));
 				RANK.put(id, a.length > 5 ? Integer.parseInt(a[5]) : 0);
-				o.since = System.nanoTime() - Math.clamp(Long.parseLong(a[4]), 0, 3_600_000) * 1_000_000;
+				o.since = System.nanoTime() - Math.clamp(Long.parseLong(a[4]), 0, 3_600_000) * 1_000_000L;
+				String[] circle = a.length > 6 ? a[6].split(",") : new String[0];
+				if (circle.length == 2) {
+					o.lead = UUID.fromString(circle[0]);
+					o.seat = Math.clamp(Integer.parseInt(circle[1]), 1, 7);
+				}
 				Wear.OTHERS.put(id, o);
 			}
 			case "GONE" -> {
@@ -629,6 +707,16 @@ public final class Relay extends Module implements WebSocket.Listener {
 				Toasts.good(a[2] + " " + T.t("is now your friend"));
 			}
 			case "PIC" -> Shots.receive(a[2], a[3]);
+			case "CAR" -> CarLink.hear(a);
+			case "GATHER" -> { // somebody on this server asks everybody: only those who stand near are meant
+				var e = dev.fgf.look.Emotes.get(a[3]);
+				UUID id = UUID.fromString(a[1]);
+				if (dev.fgf.look.Emotes.shared(a[3]) && dev.fgf.look.Circle.near(id)) ask(new Request("emote", id, a[2], T.t(e.name)));
+			}
+			case "SEAT" -> {
+				if (a.length > 4) dev.fgf.look.Emotes.join(UUID.fromString(a[1]), Math.clamp(Integer.parseInt(a[2]), 1, 7), a[4], System.nanoTime() - Math.clamp(Long.parseLong(a[3]), 0, 3_600_000) * 1_000_000L);
+				else Toasts.info(T.t("This emote is over or the circle is full"));
+			}
 			case "INVITED" -> {
 				UUID from = UUID.fromString(a[1]);
 				ask(new Request("server", from, a[2], a[3]));
@@ -644,6 +732,7 @@ public final class Relay extends Module implements WebSocket.Listener {
 						Chats.invited(id, false, "world", a[4]);
 					}
 					case "knock" -> Host.knocked(id, a[2]);
+					case "cars" -> CarLink.answer(id, a[4].equals("1"));
 					case "msg" -> Chats.receive(id, a[2], a[4]);
 					case "came" -> { // like "your friend joined you"
 						if (a[4].equals("join")) Toasts.show("social", a[2] + " " + T.t("is joining you"), dev.fgf.ui.Theme.accent);

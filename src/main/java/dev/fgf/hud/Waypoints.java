@@ -28,7 +28,7 @@ public final class Waypoints extends Module {
 	public record Point(String name, int x, int y, int z, String dim, int color, boolean hidden) {
 	}
 
-	private static final int[] COLORS = {0xFF8876F2, 0xFFE8463F, 0xFF6FE3B4, 0xFFFFC46B, 0xFFFF6B8A, 0xFF5CC8FF, 0xFFFFFFFF, 0xFFFF9A5C};
+	private static final int[] COLORS = {0xFF00C8FF, 0xFFE8463F, 0xFF6FE3B4, 0xFFFFC46B, 0xFFFF6B8A, 0xFF5CC8FF, 0xFFFFFFFF, 0xFFFF9A5C};
 	private static Waypoints self;
 	private static final List<Point> ALL = new ArrayList<>();
 	private static List<Point> here = List.of();
@@ -42,6 +42,7 @@ public final class Waypoints extends Module {
 	private boolean dead;
 	/** Places of death you have been away from: only those disappear when you come back. */
 	private final java.util.Set<Point> armed = new java.util.HashSet<>();
+	private int carried;
 
 	public Waypoints() {
 		super("waypoints", "Waypoints", Category.HUD, Cost.NONE, Risk.INFO, true, "Marks places you saved. B saves the place where you stand, N opens the list.");
@@ -132,11 +133,16 @@ public final class Waypoints extends Module {
 		if (mc.player.isDeadOrDying() && !dead && death.v) add(T.t("Death"), mc.player.blockPosition());
 		dead = mc.player.isDeadOrDying();
 		if (dead) return;
+		int before = carried;
+		carried = 0;
+		var inv = mc.player.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) carried += inv.getItem(i).getCount();
 		for (Point p : here) {
 			if (!p.name.equals("Death") && !p.name.equals(T.t("Death"))) continue;
 			double flat = Math.hypot(mc.player.getX() - p.x - 0.5, mc.player.getZ() - p.z - 0.5);
 			if (flat > 8) armed.add(p);
-			else if (flat < 3.5 && Math.abs(mc.player.getY() - p.y) < 5 && armed.remove(p)) {
+			double up = Math.abs(mc.player.getY() - p.y);
+			if (flat < 3.5 && up < 5 && armed.remove(p) || carried > before && mc.player.tickCount > 40 && mc.screen == null && flat < 12 && up < 8) { // or an item from there is back
 				ALL.remove(p);
 				store(loaded);
 				Toasts.info(T.t("Back at your place of death, the mark is gone"));

@@ -42,7 +42,7 @@ public final class Chat extends Module implements OverlayScreen.Custom {
 	private final Setting.Num solid = num("solid", "Background strength", 45, 0, 100, 5, "%");
 	private final Setting.Choice arrive = choice("arrive", "New messages", 0, "Slide in from the left", "Rise from below", "Fade in", "Just appear");
 	private final Setting.Num speed = num("speed", "Length of the animation", 220, 60, 800, 20, " ms");
-	private final Setting.Num lift = num("lift", "Height above the hotbar", 0, 0, 200, 2, "");
+	private final Setting.Num lift = num("lift", "Height above the hotbar", 10, 0, 200, 2, "");
 	public final Setting.Bool bars = bool("bars", "Grey marks at the left edge", false);
 	private final Setting.Bool mention = bool("mention", "Mark messages with my name", true);
 	private final Setting.Bool ping = bool("mention_sound", "Sound when my name appears", false);

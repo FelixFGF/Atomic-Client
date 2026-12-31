@@ -8,7 +8,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 import org.lwjgl.glfw.GLFW;
 
 /** Base of all own screens: 540 units high regardless of the game's GUI scale, with open and close animation. */
@@ -39,7 +38,8 @@ public abstract class FgfScreen extends Screen {
 
 	@Override
 	public final void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-		long now = Util.getNanos();
+		dev.fgf.menu.Scenes.motion();
+		long now = Anim.now();
 		float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1e9f);
 		last = now;
 		k = height / 540f * scaleFactor;
@@ -49,11 +49,13 @@ public abstract class FgfScreen extends Screen {
 		var win = minecraft.getWindow();
 		ui.mx = (float) (minecraft.mouseHandler.xpos() * width / Math.max(1, win.getScreenWidth())) / k;
 		ui.my = (float) (minecraft.mouseHandler.ypos() * height / Math.max(1, win.getScreenHeight())) / k;
+		if (dev.fgf.menu.Change.running() && !closing) open.snap(1); // the passage brings the page, a second fade would only make it late
 		float in = open.to(closing ? 0 : 1, dt);
 		if (minecraft.level == null) dev.fgf.menu.Scenes.show(this instanceof dev.fgf.menu.MenuScreen m ? m.zoom : 1.25f);
 		g.pose().pushMatrix();
 		g.pose().scale(k, k);
 		ui.begin(g);
+		ui.stepped = Theme.stepped;
 		ui.rollFocus();
 		ui.frame(dt);
 		if (minecraft.level == null) dev.fgf.menu.Scenes.fallback(ui, vw, vh);
@@ -107,9 +109,14 @@ public abstract class FgfScreen extends Screen {
 	/** Plays the closing animation, then runs the action or returns to the parent. */
 	protected void leave(Runnable then) {
 		if (closing) return;
+		Config.save();
+		if (minecraft.level == null && dev.fgf.menu.Change.active()) { // the passage is the way out
+			if (then != null) then.run();
+			else minecraft.setScreen(parent);
+			return;
+		}
 		afterClose = then;
 		closing = true;
-		Config.save();
 	}
 
 	@Override

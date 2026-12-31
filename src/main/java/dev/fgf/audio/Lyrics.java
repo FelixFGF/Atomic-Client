@@ -70,18 +70,57 @@ public record Lyrics(List<Line> lines, boolean exactWords) {
 		return new Lyrics(List.copyOf(lines), exact);
 	}
 
+	/** Sung time follows syllables, not letters. */
+	static int syllables(String word) {
+		int n = 0;
+		boolean vowel = false;
+		for (int i = 0; i < word.length(); ) {
+			int c = word.codePointAt(i);
+			i += Character.charCount(c);
+			if (c >= 0x3040 && c <= 0x9FFF || c >= 0xAC00 && c <= 0xD7A3) { // Japanese, Chinese, Korean: one sign, one syllable
+				n++;
+				vowel = false;
+				continue;
+			}
+			boolean v = "aeiouyäöüàáâãåèéêëìíîïòóôõùúûæøœаеёиоуыэюя".indexOf(Character.toLowerCase(c)) >= 0;
+			if (v && !vowel) n++;
+			vowel = v;
+		}
+		String w = word.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}]", "");
+		if (n > 1 && w.length() > 3 && w.endsWith("e") && !w.endsWith("le") && !w.endsWith("ee")) n--; // "love", "time"
+		return Math.max(1, n);
+	}
+
 	private static List<Word> spread(String text, double start, double next) {
 		String[] parts = text.split("\\s+");
+		double[] weight = new double[parts.length];
 		double total = 0;
-		for (String p : parts) total += p.length() + 1.5;
-		double span = Math.min(Math.max(0.2, next - start) * 0.94, total * 0.105 + 0.25), at = start; // singers rarely stretch words over a long gap
+		for (int i = 0; i < parts.length; i++) total += weight[i] = syllables(parts[i]) + 0.3;
+		double span = Math.min(Math.max(0.2, next - start) * 0.94, total * 0.3 + 0.2), at = start; // singers rarely stretch words over a long gap
 		List<Word> out = new ArrayList<>();
-		for (String p : parts) {
-			double d = span * (p.length() + 1.5) / total;
-			out.add(new Word(at, at + d, p));
+		for (int i = 0; i < parts.length; i++) {
+			double d = span * weight[i] / total;
+			out.add(new Word(at, at + d, parts[i]));
 			at += d;
 		}
 		return out;
+	}
+
+	/** The longest a word waits for the voice. */
+	public static final double WAIT = 0.45;
+
+	/**
+	 * How many words of the line are sung at this time. Word times from the file are used as they are. Estimated ones also wait for
+	 * the voice in the sound (voice = false while nobody is heard singing), never longer than WAIT and never before their time.
+	 */
+	public int sung(Line line, double t, boolean voice, int before) {
+		int n = Math.max(0, before);
+		while (n < line.words().size()) {
+			double at = line.words().get(n).start();
+			if (t < at || !exactWords && !voice && t < at + WAIT) break;
+			n++;
+		}
+		return n;
 	}
 
 	/** Index of the last line that started, -1 before the first. */

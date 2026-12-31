@@ -18,15 +18,16 @@ public final class Fx extends Module {
 	private static Fx module;
 	private final Setting.Bool hud = bool("on_hud", "On HUD parts", true), hotbar = bool("on_hotbar", "On the hotbar", true), board = bool("on_board", "On the scoreboard", true),
 			list = bool("on_list", "On the player list", true), bars = bool("on_bars", "On the bars", false);
-	/** The same twelve materials as the glass hands: colours and mood for the HUD, not the shader of the hand. {first, second, rainbow %, scan lines %} */
-	private static final int[][] LOOKS = {{0xFFDDEEFF, 0xFFAAD4FF, 0, 0}, {0xFFB8C4D8, 0xFF8090A8, 0, 0}, {0xFF3B2A8F, 0xFFB69CFF, 0, 0}, {0xFFFFD84A, 0xFFFF6A2E, 0, 0},
-			{0xFFE8F0F8, 0xFFC4D2E4, 0, 0}, {0xFF5B2EA8, 0xFFFF5FB8, 0, 0}, {0xFFE8E8EE, 0xFF7C7C8C, 0, 0}, {0xFF0B4F8F, 0xFF3FD0E8, 0, 0},
-			{0xFFB8F0FF, 0xFFE6B8FF, 25, 0}, {0xFF9CC8FF, 0xFFFFFFFF, 0, 0}, {0xFF39E0C8, 0xFF3A8CFF, 0, 40}, {0xFF2CFF9A, 0xFF8A5CFF, 20, 0}};
+	/** Colours for the materials of the glass hands. {first, second, rainbow %, scan lines %} */
+	private static final int[][] LOOKS = {{0xFFDDEEFF, 0xFFAAD4FF, 0, 0}, {0xFFB8C4D8, 0xFF8090A8, 0, 0}, {0xFF0E4A66, 0xFF9BE8FF, 0, 0}, {0xFFFFD84A, 0xFFFF6A2E, 0, 0},
+			{0xFFE8F0F8, 0xFFC4D2E4, 0, 0}, {0xFF0A5E86, 0xFFFF5FB8, 0, 0}, {0xFFE8E8EE, 0xFF7C7C8C, 0, 0}, {0xFF0B4F8F, 0xFF3FD0E8, 0, 0},
+			{0xFFB8F0FF, 0xFFE6B8FF, 25, 0}, {0xFF9CC8FF, 0xFFFFFFFF, 0, 0}, {0xFF39E0C8, 0xFF3A8CFF, 0, 40}, {0xFF2CFF9A, 0xFF00C8FF, 20, 0},
+			{0xFF1F6BFF, 0xFF62E0FF, 0, 0}, {0xFFFF5A14, 0xFFFFC04A, 0, 0}, {0xFF00C8FF, 0xFF5CFFC4, 0, 0}, {0xFFFFA24A, 0xFFFFE6C8, 0, 0}};
 	private final Setting.Choice material = choice("material", "Material", 0, "Own colours", "Clear glass", "Fog", "Star cloud", "Energy", "Frosted glass", "Galaxy", "Liquid chrome", "Deep water", "Cut crystal",
-			"Lightning", "Hologram", "Aurora");
-	private final Setting.Color a = color("a", "First colour", 0xFF6E5BFF), b = color("b", "Second colour", 0xFF62E0FF), outline = color("outline", "Outline colour", 0xFFFFFFFF);
+			"Lightning", "Hologram", "Aurora", "Plasma crystal", "Lava", "Circuit", "Black hole");
+	private final Setting.Color a = color("a", "First colour", 0xFF1F6BFF), b = color("b", "Second colour", 0xFF62E0FF), outline = color("outline", "Outline colour", 0xFFFFFFFF);
 	private final Setting.Bool ownOutline = bool("own_outline", "Own outline colour", false);
-	private final Setting.Num tint = num("tint", "Colour in the glass", 25, 0, 100, 5, "%"), glow = num("glow", "Glow around it", 45, 0, 100, 5, "%"),
+	private final Setting.Num fill = num("fill", "How strong the material is", 65, 0, 100, 5, "%"), tint = num("tint", "Colour in the glass", 25, 0, 100, 5, "%"), glow = num("glow", "Glow around it", 45, 0, 100, 5, "%"),
 			edge = num("edge", "Outline", 60, 0, 100, 5, "%"), thick = num("thick", "Outline width", 1, 0.5, 3, 0.1, "x"), runner = num("runner", "Running light", 70, 0, 100, 5, "%"),
 			sweep = num("sweep", "Light sweep", 40, 0, 100, 5, "%"), sparks = num("sparks", "Sparks", 25, 0, 100, 5, "%"), shine = num("shine", "Shine on top", 40, 0, 100, 5, "%"),
 			flames = num("flames", "Flames", 0, 0, 100, 5, "%"), scan = num("scan", "Scan lines", 0, 0, 100, 5, "%"), rainbow = num("rainbow", "Rainbow colours", 0, 0, 100, 5, "%"), speed = num("speed", "Speed", 1, 0, 4, 0.1, "x");
@@ -68,6 +69,11 @@ public final class Fx extends Module {
 		float time = (System.currentTimeMillis() % 3_600_000L) / 1000f * f.speed.f();
 		int left = f.at(0, time), right = f.at(0.5f, time);
 		if (f.glow.v > 0) d.glow(x, y, w, h, r, 9, Theme.alpha(f.at(0.25f, time), 0.55f * f.glow.f() / 100));
+		if (f.material.v > 0 && f.fill.v > 0) { // the same shader as on the hand
+			int[] l = LOOKS[f.material.v - 1];
+			float u = Math.min(1, w / 220), v = Math.min(1, h / 55);
+			d.imagePart(dev.fgf.render.Lens.stuff(f.material.v - 1, l[0], l[1], Math.max(f.rainbow.f(), l[2]) / 100, f.speed.f(), 1), x, y, w, h, r, Theme.alpha(0xFFFFFFFF, f.fill.f() / 100 * (on == On.HOTBAR ? 1 : 0.4f)), 0, 0, u, v); // text stands on the other panels
+		}
 		if (f.tint.v > 0) d.gradH(x, y, w, h, r, Theme.alpha(left, 0.5f * f.tint.f() / 100), Theme.alpha(right, 0.5f * f.tint.f() / 100));
 		if (f.shine.v > 0) d.rect(x + 1, y + 1, w - 2, h * 0.42f, Math.max(0, r - 1), Theme.alpha(0xFFFFFFFF, 0.14f * f.shine.f() / 100));
 		if (f.sweep.v > 0) {

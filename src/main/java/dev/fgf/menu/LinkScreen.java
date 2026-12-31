@@ -75,20 +75,24 @@ public final class LinkScreen extends FgfScreen {
 
 	@Override
 	protected void draw(float in) {
-		float w = 420, h = 236, x = (vw - w) / 2, y = (vh - h) / 2;
+		float w = 440, h = 320, x = (vw - w) / 2, y = (vh - h) / 2;
 		ui.rect(x, y, w, h, 14, 0xF2101119);
 		ui.text(SdfFont.BOLD, T.t("Link your Discord"), x + 20, y + 18, 14, Theme.TEXT);
 		String have = Progress.self().discord();
+		ui.text(SdfFont.TEXT, T.t("What linking brings:"), x + 20, y + 40, 9.5f, Theme.MUTED);
+		ui.text(SdfFont.BOLD, "- " + T.t("The premium track of the Atomic Pass, free"), x + 20, y + 56, 10, Theme.TEXT);
+		ui.text(SdfFont.BOLD, "- " + T.t("XP for Discord messages: up to 25, once a minute, 50 a day"), x + 20, y + 71, 10, Theme.TEXT);
 		if (have != null) {
-			ui.text(SdfFont.BOLD, T.t("Linked") + ": @" + have, x + 20, y + 62, 12, Theme.GOOD);
-			ui.wrap(SdfFont.TEXT, T.t("Your Discord level and your game level are the same. To change the account, ask in the Discord server."), x + 20, y + 90, 9.5f, w - 40, 13, Theme.MUTED);
+			ui.text(SdfFont.BOLD, T.t("Linked") + ": @" + have, x + 20, y + 100, 14, Theme.GOOD);
+			ui.wrap(SdfFont.TEXT, T.t("Your Discord level and your game level are the same. To change the account, ask in the Discord server."), x + 20, y + 128, 9.5f, w - 40, 13, Theme.MUTED);
 		} else {
-			ui.wrap(SdfFont.TEXT, T.t("Get your code in Discord: /link"), x + 20, y + 46, 9.5f, w - 40, 13, Theme.MUTED);
+			String[] steps = {"1. Join the Atomic Discord server", "2. Type /link there, you get a code", "3. Enter the code here"};
+			for (int i = 0; i < steps.length; i++) ui.text(SdfFont.TEXT, T.t(steps[i]), x + 20, y + 94 + i * 15, 10, Theme.TEXT);
 			if (state != State.BUSY && state != State.DONE) {
-				ui.field(dev.fgf.ui.Ui.id("link-code", 0), code, "ABC123", x + 20, y + 74, w - 40, 32, false);
+				ui.field(dev.fgf.ui.Ui.id("link-code", 0), code, "ABC123", x + 20, y + 142, w - 40, 32, false);
 				String fixed = clean(code);
 				if (!fixed.contentEquals(code)) code.replace(0, code.length(), fixed);
-			} else ui.text(SdfFont.BOLD, code.toString(), x + 28, y + 82, 12, Theme.TEXT);
+			} else ui.text(SdfFont.BOLD, code.toString(), x + 28, y + 146, 12, Theme.TEXT);
 			String say = switch (state) {
 				case DONE -> T.t("Linked to Discord");
 				case WRONG -> T.t("Code wrong or expired. Run /link again in Discord.");
@@ -97,10 +101,10 @@ public final class LinkScreen extends FgfScreen {
 				case BUSY -> T.t("Checking") + "...";
 				default -> "";
 			};
-			ui.text(SdfFont.TEXT, say, x + 20, y + 120, 10, state == State.DONE ? Theme.GOOD : state == State.BUSY ? Theme.MUTED : Theme.BAD);
-			if (ui.button("link-go", T.t("Link"), x + 20, y + 150, w - 40, 26, code.length() == 6 && state != State.BUSY && state != State.DONE) && code.length() == 6 && state != State.BUSY && state != State.DONE) send();
+			ui.text(SdfFont.TEXT, say, x + 20, y + 182, 10, state == State.DONE ? Theme.GOOD : state == State.BUSY ? Theme.MUTED : Theme.BAD);
+			if (ui.button("link-go", T.t("Link Discord"), x + 20, y + 200, w - 40, 30, code.length() == 6 && state != State.BUSY && state != State.DONE) && code.length() == 6 && state != State.BUSY && state != State.DONE) send();
 			if (state == State.DONE && System.currentTimeMillis() - doneAt > 2000) onClose();
 		}
-		if (ui.button("link-back", T.t("Back"), x + 20, y + 190, w - 40, 24, false)) onClose();
+		if (ui.button("link-back", T.t("Back"), x + 20, y + 276, w - 40, 24, false)) onClose();
 	}
 }

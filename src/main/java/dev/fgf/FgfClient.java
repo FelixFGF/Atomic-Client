@@ -51,7 +51,7 @@ public final class FgfClient implements ClientModInitializer {
 	public static final KeyMapping.Category KEYS = KeyMapping.Category.register(id("fgf"));
 	private static GeneralModules.Interface look;
 	public static KeyMapping notification;
-	private static KeyMapping overlay, waypoint, waypoints, clip, record, helper, effects, talk;
+	private static KeyMapping overlay, waypoint, waypoints, helper, effects, talk;
 
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(ID, path);
@@ -63,6 +63,7 @@ public final class FgfClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		System.setProperty("jdk.lang.processReaperUseDefaultStackSize", "true"); // the helper thread for ffmpeg ran out of its tiny stack
 		look = Modules.add(new GeneralModules.Interface());
 		Modules.add(new dev.fgf.menu.Scenes());
 		Modules.add(new dev.fgf.perf.Adaptive());
@@ -77,11 +78,15 @@ public final class FgfClient implements ClientModInitializer {
 		Modules.add(new dev.fgf.hud.Voice());
 		Vanilla.register();
 		dev.fgf.hud.Bars.register();
+		dev.fgf.hud.Places.register();
+		Modules.add(new dev.fgf.cars.Cars());
 		Modules.add(new dev.fgf.render.Mist()); // first of the world effects: everything that glows lies above it
 		Modules.add(new dev.fgf.render.Redstone());
 		dev.fgf.core.AtomicCommand.register();
+		Modules.add(new dev.fgf.audio.KeySounds());
 		Modules.add(new Awards());
 		Modules.add(new Items());
+		dev.fgf.hud.ItemLock.register();
 		View.register();
 		dev.fgf.view.Bow.register();
 		dev.fgf.look.Arrows.register();
@@ -92,6 +97,7 @@ public final class FgfClient implements ClientModInitializer {
 		dev.fgf.view.Extras.register();
 		Modules.add(new dev.fgf.view.Puppet());
 		Skies.init(Modules.add(new Skies.SkyModule()));
+		dev.fgf.render.Instances.init();
 		Modules.add(new dev.fgf.render.Clouds()); // before the ground, so it mirrors them
 		Modules.add(new dev.fgf.agent.Ear());
 		Modules.add(new Wet());
@@ -129,12 +135,14 @@ public final class FgfClient implements ClientModInitializer {
 		OverlayScreen.page(Category.HUD, new Waypoints.Editor());
 		OverlayScreen.page(Category.MODULES, new Items.Editor());
 		dev.fgf.social.Gameplay.register();
+		dev.fgf.media.ClipEvents.register();
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Wardrobe());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.ui.BattlePassPage());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.ui.QuestPage());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Skins());
 		OverlayScreen.page(Category.COSMETICS, new dev.fgf.look.Looks());
 		OverlayScreen.page(Category.COSMETICS, new EmotePage());
+		OverlayScreen.page(Category.COSMETICS, new dev.fgf.cars.Garage());
 		OverlayScreen.page(Category.SKY, new Skies.Gallery());
 		OverlayScreen.page(Category.SKY, new dev.fgf.render.EffectsPage());
 		OverlayScreen.page(Category.MUSIC, new MusicPages.Player());
@@ -159,8 +167,7 @@ public final class FgfClient implements ClientModInitializer {
 		waypoint = key("waypoint", GLFW.GLFW_KEY_B);
 		waypoints = key("waypoints", GLFW.GLFW_KEY_N);
 		effects = key("effects", GLFW.GLFW_KEY_UNKNOWN);
-		clip = key("clip", GLFW.GLFW_KEY_F8);
-		record = key("record", GLFW.GLFW_KEY_UNKNOWN);
+		dev.fgf.media.Clips.registerKeys(FgfClient::key);
 		helper = key("helper", GLFW.GLFW_KEY_UNKNOWN);
 		talk = key("talk", GLFW.GLFW_KEY_J);
 		notification = key("notification", GLFW.GLFW_KEY_U);
@@ -202,8 +209,6 @@ public final class FgfClient implements ClientModInitializer {
 			dev.fgf.ui.Toasts.info(T.t(any ? "All effects off" : "Effects back on"));
 		}
 		while (notification.consumeClick()) dev.fgf.ui.Toasts.answerNewest();
-		while (clip.consumeClick()) dev.fgf.media.Clips.save();
-		while (record.consumeClick()) dev.fgf.media.Clips.toggleRecording();
 		dev.fgf.media.Clips.tick(mc);
 		while (talk.consumeClick()) dev.fgf.agent.Ear.module.open();
 		while (helper.consumeClick()) if (mc.screen == null) mc.setScreen(OverlayScreen.at(null, Category.AI, "Helper"));

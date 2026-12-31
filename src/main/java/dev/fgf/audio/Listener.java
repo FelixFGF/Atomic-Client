@@ -32,14 +32,25 @@ public final class Listener {
 	/** What the beat tracker needs: one channel, sample by sample. */
 	static Sink beat(BeatTracker tracker) {
 		return new Sink() {
+			private long next;
+
 			@Override
 			public void packet(short[] pcm, int frames, long start) {
+				if (Beat.anew) {
+					Beat.anew = false;
+					tracker.reset();
+				}
+				// the player sends nothing while it is paused or loads: count the missing time too, else all later beats are off by it
+				long hole = next == 0 ? 0 : start - next;
+				if (hole > 8_000_000L && hole < 3_000_000_000L) for (long i = hole * RATE / 1_000_000_000L; i > 0; i--) tracker.add(0);
+				next = start + frames * 1_000_000_000L / RATE;
 				for (int i = 0; i < frames; i++)
 					if (tracker.add((pcm[2 * i] + pcm[2 * i + 1]) / 65536f)) Beat.publish(tracker, start + i * 1_000_000_000L / RATE);
 			}
 
 			@Override
 			public void quiet() {
+				next = 0;
 				tracker.reset();
 				Beat.silence();
 			}

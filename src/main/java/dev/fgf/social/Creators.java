@@ -46,8 +46,10 @@ public final class Creators {
 			var r = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build().send(HttpRequest.newBuilder(URI.create("https://atomic-relay.felixfgf-live.workers.dev/api/creators")).timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofString());
 			if (r.statusCode() != 200) return;
 			JsonObject o = JsonParser.parseString(r.body()).getAsJsonObject();
-			HANDLES.clear();
-			for (var e : o.entrySet()) if (e.getValue().getAsString().matches("[\\w.]{2,24}")) HANDLES.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue().getAsString());
+			var fresh = new java.util.HashMap<String, String>();
+			for (var e : o.entrySet()) if (e.getValue().isJsonPrimitive() && e.getValue().getAsString().matches("[\\w.]{2,24}")) fresh.put(e.getKey().toLowerCase(Locale.ROOT), e.getValue().getAsString());
+			HANDLES.keySet().retainAll(fresh.keySet());
+			HANDLES.putAll(fresh);
 		} catch (Exception e) {
 			dev.fgf.FgfClient.LOG.debug("Creator list not loaded: {}", e.toString());
 		} finally {

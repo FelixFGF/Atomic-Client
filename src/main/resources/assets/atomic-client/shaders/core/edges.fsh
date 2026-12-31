@@ -9,6 +9,7 @@ layout(std140) uniform FgfEdges {
     vec4 Cam;        // camera position inside its block, w = distance
     vec4 Look;       // strength, width in pixels, 1 = also lines between flat neighbours, their strength
     vec4 Tint;
+    vec4 Car[4];     // middle of the nearest cars, w = yaw: their panels are no blocks
 };
 uniform sampler2D Depth;
 
@@ -26,6 +27,11 @@ void main() {
     vec3 p = world(at, size);
     float dist = length(p), fade = 1.0 - smoothstep(Cam.w * 0.5, Cam.w, dist);
     if (fade <= 0.0) discard;
+    for (int i = 0; i < 4; i++) {
+        vec3 d = p - Car[i].xyz;
+        float s = sin(Car[i].w), c = cos(Car[i].w);
+        if (d.y > 0.04 && d.y < 1.6 && abs(c * d.x + s * d.z) < 1.15 && abs(c * d.z - s * d.x) < 2.7) discard;
+    }
     vec3 r = world(at + vec2(1, 0), size) - p, l = p - world(at - vec2(1, 0), size), u = world(at + vec2(0, 1), size) - p, b = p - world(at - vec2(0, 1), size);
     vec3 n = normalize(cross(dot(r, r) < dot(l, l) ? r : l, dot(u, u) < dot(b, b) ? u : b));
     if (dot(n, p) > 0.0) n = -n;

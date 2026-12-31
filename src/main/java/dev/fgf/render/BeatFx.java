@@ -27,7 +27,7 @@ public final class BeatFx extends Module implements Air.Effect {
 	private float circle, before;
 	private final Setting.Choice every = choice("every", "React to", 0, "Every beat", "Every 2nd beat", "Every 4th beat");
 	private final Setting.Bool cover = bool("cover", "Use the cover colour", true);
-	private final Setting.Color own = color("color", "Own colour", 0xFF8876F2);
+	private final Setting.Color own = color("color", "Own colour", 0xFF00C8FF);
 
 	public BeatFx() {
 		super("beat_fx", "Beat rings", Category.MUSIC, Cost.LOW, Risk.SAFE, false, "Circles, sparks and light around you on the measured beat of Spotify. When the beat stops, the last ones run out softly.");

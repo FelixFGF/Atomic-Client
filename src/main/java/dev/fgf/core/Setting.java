@@ -179,6 +179,8 @@ public abstract class Setting {
 			wanted = null;
 			if (s.equals("Cherry grove")) s = "Sakura"; // the scene was renamed
 			if (s.equals("Atomic coins")) s = "Atomic icons";
+			if (s.equals("Creator")) s = "Media"; // the capes of 30 December
+			if (s.equals("Beta Tester")) s = "Closed Beta";
 			boolean found = false;
 			for (int i = 0; i < options.length; i++) if (options[i].equalsIgnoreCase(s)) {
 				v = i;

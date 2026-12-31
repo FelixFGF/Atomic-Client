@@ -50,5 +50,29 @@ assert.strictEqual(reportHtml('t', '1', [{ t: 0, reason: '<script>', channel: 'c
 const { progressOf } = require('./card');
 assert.deepStrictEqual([progressOf({ level: 2, xp: 50 }).into, progressOf({ level: 2, xp: 50 }).need], [25, 75]);
 
-['./config', './util', './setup', './support', './modrinth'].forEach((f) => require(f));
-console.log('Self-test ok');
+const cfg = require('./config');
+assert.ok(cfg.CH.beta && cfg.TICKET_CAT.beta && cfg.ROLES.beta);
+assert.strictEqual(typeof require('./support').betaAccept, 'function');
+
+const { parseBuild } = require('./beta');
+assert.deepStrictEqual(parseBuild('1.0.0-beta.3 https://x.y/a.jar'), { link: 'https://x.y/a.jar', version: '1.0.0-beta.3' });
+assert.strictEqual(parseBuild('no link'), null);
+
+const bugreport = require('./bugreport');
+const bugHtml = bugreport.renderHtml([{ title: 'x', type: 'bug', reporter: '1', created: new Date(0), items: [{ who: 'a', time: new Date(0), text: '<b>hi</b>', files: [] }] }]);
+assert.ok(bugHtml.includes('&lt;b&gt;hi&lt;/b&gt;') && !bugHtml.includes('<b>hi</b>'));
+
+['./config', './util', './setup', './support', './modrinth', './beta', './bugreport', './forum'].forEach((f) => require(f));
+const { badTagIds } = require('./forum');
+assert.deepStrictEqual(badTagIds(['a', 'm1', 'm2'], new Set(['m1', 'm2']), 'm2'), ['m1']);
+const { legalPriority } = require('./support');
+assert.ok(legalPriority({ what: 'no link', proof: '', reason: '' }).startsWith('can wait'));
+assert.ok(legalPriority({ what: 'https://a.b/x', proof: 'https://c.d/y', reason: 'personal data' }).startsWith('EXTREME'));
+const moderation = require('./moderation');
+assert.ok(moderation.check('asdfghjkl'));
+assert.ok(moderation.check('aaaaaaaaaa'));
+assert.ok(moderation.check('xq zv kp wr bn tm'));
+assert.strictEqual(moderation.check('this bug is so annoying, fix it pls'), null);
+assert.strictEqual(moderation.check('strengths and rhythms'), null);
+assert.ok(moderation.check('you are a faggot'));
+require('./betasync').selfTest().then(() => console.log('Self-test ok'), (e) => { console.error(e); process.exit(1); });

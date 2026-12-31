@@ -162,12 +162,14 @@ public final class Music extends Module {
 		try {
 			media = new Media(APP);
 			while (wants(Permission.MEDIA)) {
-				Media.Now n = media.read();
+				Media.Now n = media.read(), old = now;
+				if (n != null && old != null && n.playing() && (!old.playing() || Math.abs(n.position() - old.position() - (n.at() - old.at()) / 1e9) > 1.5)) Beat.anew = true;
 				now = n;
 				String k = n == null ? "" : n.title() + "\n" + n.artist();
 				if (!k.equals(key) && !k.isBlank()) {
 					key = k;
 					Beat.song++;
+					Beat.anew = true;
 					lyrics = Lyrics.NONE;
 					Thread.sleep(350); // the player fills in cover and length a moment later
 					n = media.read();

@@ -182,17 +182,19 @@ vec3 distantFireworks(vec2 p, float t, float width) {
             sum += vec3(1.0, 0.75, 0.45) * exp(-abs(p.x - x) * 520.0) * smoothstep(y - 0.09, y, p.y) * step(p.y, y) * 0.9;
             continue;
         }
-        float g = (f - 0.22) / 0.78, size = 0.11 + 0.10 * r2, spokes = floor(14.0 + 12.0 * r);
+        float g = (f - 0.22) / 0.78, size = 0.10 + 0.10 * r2, fade = pow(1.0 - g, 1.5), grown = size * (1.0 - exp(-4.5 * g));
         vec2 q = p - c;
-        q.y += g * g * 0.055;
-        float l = length(q), a = atan(q.y, q.x), fade = pow(1.0 - g, 1.6);
-        for (int k = 0; k < 3; k++) {
-            float ring = size * (1.0 - exp(-5.0 * g)) * (1.0 - 0.32 * float(k)), at = a * spokes / 6.2831853 + float(k) * 0.37 + r * 5.0;
-            float off = (fract(at) - 0.5) * 6.2831853 / spokes * max(l, 0.001), away = l - ring;
-            float tail = exp(-off * off * 60000.0) * smoothstep(-size * 0.5 * (1.0 - g), 0.0, away) * step(away, 0.0);
-            sum += tone * fade * (0.000022 / (off * off + away * away + 0.000012) + tail * 0.55);
+        q.y += g * g * 0.05;
+        float l = length(q);
+        if (l < size * 1.25) for (int k = 0; k < 34; k++) { // every star has its own direction in space, so the ball looks round and not like a dial
+            float z = 1.0 - 2.0 * (float(k) + 0.5) / 34.0, a = float(k) * 2.39996 + r * 6.0, reach = sqrt(1.0 - z * z) * (0.86 + 0.14 * hash1(float(k) + r * 60.0));
+            vec2 dir = vec2(cos(a), sin(a)) * reach, head = dir * grown, tail = head * (0.70 + 0.28 * g), along = head - tail;
+            tail.y += 0.006 * g;
+            float h = clamp(dot(q - tail, along) / max(dot(along, along), 1e-7), 0.0, 1.0), off = length(q - tail - along * h);
+            float glint = g > 0.55 ? 0.35 + 0.65 * step(0.45, hash1(floor(t * 14.0) + float(k) * 7.0)) : 1.0;
+            sum += mix(tone, vec3(1.0), 0.6 * exp(-g * 9.0)) * fade * glint * h * h * (0.0000040 / (off * off + 0.0000042)) * 0.9;
         }
-        sum += tone * exp(-l * 22.0) * exp(-g * 14.0) * 1.6 + tone * exp(-l * 5.0) * 0.10 * fade;
+        sum += tone * exp(-l * 22.0) * exp(-g * 14.0) * 1.6 + tone * exp(-l * 6.0) * 0.12 * fade;
     }
     return sum;
 }

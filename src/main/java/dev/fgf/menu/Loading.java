@@ -52,7 +52,7 @@ public final class Loading {
 		status = what == null ? "" : what.getString();
 		bar = progress < 0 ? bar : Math.max(bar, bar + (progress - bar) * Math.min(1, dt * 9));
 		veil = 1;
-		if (Minecraft.getInstance().level == null) Scenes.show(1.25f);
+		Scenes.show(1.25f);
 		paint(g, 1, progress < 0 && bar < 0.01f);
 	}
 
@@ -64,7 +64,10 @@ public final class Loading {
 		veil = Anim.enabled ? veil - dt / 0.6f : 0;
 		bar = 1;
 		age += dt;
-		if (veil > 0) paint(g, Anim.inOut(veil), false);
+		if (veil > 0) {
+			Scenes.hold(Anim.inOut(veil));
+			paint(g, Anim.inOut(veil), false);
+		}
 		else target = "";
 	}
 
@@ -77,7 +80,7 @@ public final class Loading {
 		d.begin(g);
 		d.alpha = a;
 		boolean world = Minecraft.getInstance().level != null;
-		d.rect(-1, -1, w + 2, h + 2, 0, world ? 0xFF0C0D13 : 0x9A0A0B10);
+		d.rect(-1, -1, w + 2, h + 2, 0, 0x9A0A0B10);
 		float in = Anim.enabled ? Anim.outCubic(Anim.clamp01(age / 0.5f)) : 1, open = 1 + (1 - a) * 1.6f;
 		// the atom: three orbits that turn, electrons run on them
 		for (int o = 0; o < 3; o++) {
