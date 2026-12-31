@@ -86,7 +86,7 @@ test('admin edits: only the owner, every value checked', () => relay(async (port
 	o.send('ADMIN', 'Bob', 'tier', '12');
 	o.send('ADMIN', 'Bob', 'beta', '1');
 	o.send('ADMIN', 'Bob', 'xp', '-100000000');
-	o.send('ADMIN', 'Bob', 'unlock', 'atomic sls');
+	o.send('ADMIN', 'Bob', 'unlock', 'atomic gullwing');
 	o.send('ADMIN', 'Bob', 'unlock', 'Nebula');
 	await o.next('ADMIN'); await o.next('ADMIN'); await o.next('ADMIN');
 	const b = await player('Bob');

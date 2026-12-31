@@ -27,4 +27,5 @@ export const RELEASES = [
 	'9eedc2e125473ef644ce1800c071a02eb8192107b5cb9b4799d5aa93a30e444a', // 0.2.0-Beta, 31 December, beta entrance
 	'650005d25554e8d71de39d062bb8c7e828a423a59cfd4c3ed9aa9d717d452370', // 0.2.0-Beta, 31 December, smooth drift
 	'3f1444f226885a6c3a4bb8e3872a9d294adf26e405837cbb65982a36e0b8d399', // 0.2.1-Beta
+	'304cf21b3bbc189e8335a7aa1847aeede6f0aa56a97085724ec186c991c3aa3b', // 0.2.2-Beta
 ];

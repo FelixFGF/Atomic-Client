@@ -5,13 +5,13 @@ public record Spec(String id, String name, String engine, float mass, float torq
 				   float front, float rear, float halfWidth, float nose, float tail, float height, float wheel, float grip, float allWheel, float drag, float steer, float horn) {
 	/** Everything about the cars is this much bigger than in reality: next to a player of 1.8 blocks a true copy looks like a toy. */
 	public static final float BIG = 1.15f;
-	public static final Spec GT3 = new Spec("gt3", "Atomic 911 GT3", "gt3", 1435, 470, 900, 9000, new float[]{3.75f, 2.38f, 1.72f, 1.34f, 1.11f, 0.96f, 0.84f}, 4.19f,
+	public static final Spec GT3 = new Spec("gt3", "Atomic GT", "gt3", 1435, 470, 900, 9000, new float[]{3.75f, 2.38f, 1.72f, 1.34f, 1.11f, 0.96f, 0.84f}, 4.19f,
 			1.23f, 1.23f, 0.93f, 2.266f, 2.305f, 1.28f, 0.355f, 1.32f, 0, 0.51f, 34, 1);
-	public static final Spec M5 = new Spec("m5", "Atomic M5", "m5", 1940, 750, 720, 7200, new float[]{5.00f, 3.20f, 2.14f, 1.72f, 1.31f, 1.00f, 0.82f, 0.64f}, 3.15f,
+	public static final Spec M5 = new Spec("m5", "Atomic Sedan", "m5", 1940, 750, 720, 7200, new float[]{5.00f, 3.20f, 2.14f, 1.72f, 1.31f, 1.00f, 0.82f, 0.64f}, 3.15f,
 			1.491f, 1.491f, 0.95f, 2.38f, 2.602f, 1.47f, 0.352f, 1.20f, 0.35f, 0.65f, 35, 0.88f);
-	public static final Spec AGERA = new Spec("agera", "Atomic RS", "agera", 1470, 1280, 900, 8250, new float[]{3.37f, 2.66f, 2.11f, 1.67f, 1.32f, 1.045f, 0.827f}, 3.0f,
+	public static final Spec AGERA = new Spec("agera", "Atomic Hyper", "agera", 1470, 1280, 900, 8250, new float[]{3.37f, 2.66f, 2.11f, 1.67f, 1.32f, 1.045f, 0.827f}, 3.0f,
 			1.331f, 1.331f, 1.02f, 2.29f, 2.18f, 1.12f, 0.357f, 1.36f, 0, 0.38f, 33, 1.12f);
-	public static final Spec SLS = new Spec("sls", "Atomic SLS", "sls", 1695, 650, 750, 7200, new float[]{3.40f, 2.19f, 1.63f, 1.29f, 1.03f, 0.84f, 0.72f}, 3.67f,
+	public static final Spec SLS = new Spec("sls", "Atomic Gullwing", "sls", 1695, 650, 750, 7200, new float[]{3.40f, 2.19f, 1.63f, 1.29f, 1.03f, 0.84f, 0.72f}, 3.67f,
 			1.340f, 1.340f, 0.96f, 2.335f, 2.312f, 1.262f, 0.338f, 1.24f, 0, 0.54f, 34, 0.94f);
 	/** Nobody expects it: a works van with a race engine and grip on all wheels. */
 	public static final Spec VAN = new Spec("van", "Atomic Van", "gt3", 1880, 1650, 760, 8200, new float[]{3.60f, 2.36f, 1.74f, 1.36f, 1.08f, 0.85f, 0.67f}, 3.05f,
